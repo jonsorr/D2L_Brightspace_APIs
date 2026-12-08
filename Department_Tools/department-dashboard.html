@@ -2,7 +2,7 @@
 <!--
   ==========================================================================
   Department Tools Dashboard
-  Eight department tools on one page, sharing a single course and term scan.
+  Nine department tools on one page, sharing a single course and term scan.
 
   Created by Jonathan Sorrenti
   Part of D2L Brightspace APIs: https://github.com/jonsorr/D2L_Brightspace_APIs
@@ -558,6 +558,143 @@ textarea.source{
      "busy" without claiming progress, and the counter carries the detail. */
   .bar.indet i{width:100% !important;background:#a9c9e2}
 }
+
+/* ==========================================================================
+   6. INSTRUCTOR TOOL USAGE
+   Its own three-level accordion (course -> tool -> items + timeline) lives
+   inside this panel's results, so every class here is u-prefixed: the panel
+   shell already owns .tool / .tools / .stat, and a bare name would collide.
+   Column templates are declared once and shared by every row, which is what
+   keeps the columns reading straight down a long list.
+   ========================================================================== */
+:root{
+  --green-mark:#2e9a4f; --yellow-mark:#c79a00; --orange-mark:#ec6b14; --red-mark:#cf3b35;
+  --u-ccols:34px minmax(230px,1fr) 190px 92px 104px 92px 96px 118px;
+  --u-tcols:30px minmax(170px,1fr) 96px 168px 150px 140px;
+}
+.badge.none{background:var(--none-bg);border-color:var(--none-line);color:var(--none)}
+.badge.blue{background:var(--info-bg);border-color:var(--info-line);color:#0b4f7d}
+
+.lab.numbered{display:flex;align-items:center;gap:7px}
+.ustep{width:18px;height:18px;border-radius:50%;background:var(--blue);color:#fff;font-size:10.5px;
+  display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:0 0 auto}
+.ufaint{color:var(--faint);font-size:11.5px}
+.uopt-note{font-weight:400;color:var(--faint)}
+.pick.more{background:var(--surface);color:var(--muted);border-color:var(--line);padding-right:11px}
+.menu-status{padding:7px 10px;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line-soft);background:var(--surface)}
+.opt .nm small{display:block;font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+
+/* summary tiles */
+.utiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+.utile{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:11px 14px;display:flex;flex-direction:column;gap:2px}
+.utile .n{font-family:var(--mono);font-size:21px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.15;display:flex;align-items:center;gap:8px}
+.utile .n svg{width:16px;height:16px;color:var(--blue);flex:0 0 auto}
+.utile .k{font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+
+/* ---------- level 1: course rows ---------- */
+.uclist-wrap{overflow-x:auto;border:1px solid var(--line-soft);border-radius:8px}
+.uclist{min-width:1020px}
+.ugrid{display:grid;grid-template-columns:var(--u-ccols);align-items:center}
+.uchead{padding:0 14px;border-bottom:1px solid var(--line);background:#edf2f7;position:sticky;top:0;z-index:2}
+.uchead > div{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:9px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uchead .r,.ucrow .r{text-align:right;justify-content:flex-end}
+.ucourse{border-bottom:1px solid var(--line-soft);background:var(--card)}
+.ucourse:last-child{border-bottom:0}
+.ucrow{padding:0 14px;min-height:56px;cursor:pointer;transition:background .12s}
+.ucrow > div{padding:9px 8px;min-width:0}
+.ucrow:hover{background:var(--surface)}
+.ucourse.open > .ucrow{background:var(--info-bg)}
+.ucrow:focus-visible,.utrow:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+.ucaret{width:22px;height:22px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);transition:transform .15s}
+.ucourse.open > .ucrow .ucaret,.utool.open > .utrow .ucaret{transform:rotate(90deg);color:var(--blue)}
+.uinstr{font-weight:500;font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+.ucnum{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px;font-weight:500}
+.ucnum.zero{color:var(--faint);font-weight:400}
+.uerr{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--bad-bg);color:var(--bad);
+  border:1px solid var(--bad-line);font-weight:700;font-size:12px;align-items:center;justify-content:center;cursor:help}
+.uskel{display:inline-block;width:34px;height:12px;border-radius:4px;vertical-align:middle;
+  background:linear-gradient(90deg,#eef2f7 0%,#f8fafc 50%,#eef2f7 100%);background-size:200% 100%;animation:ushim 1.1s linear infinite}
+.uskel.w{width:110px}
+@keyframes ushim{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.umini{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.umini .bar{width:70px;height:4px}
+
+.ucbody{padding:14px 14px 18px 56px;background:var(--surface);border-top:1px solid var(--line-soft)}
+.ustats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.ustat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px;min-width:120px}
+.ustat .v{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}
+.ustat .l{font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+.uloadbox{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:12.5px;color:var(--muted)}
+.uloadbox .bar{margin-top:8px}
+
+/* ---------- level 2: tool rows ---------- */
+.utools{background:var(--card);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.utgrid{display:grid;grid-template-columns:var(--u-tcols);align-items:center}
+.uthead{padding:0 10px;background:#edf2f7;border-bottom:1px solid var(--line)}
+.uthead > div{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uthead .r,.utrow .r{text-align:right;justify-content:flex-end;display:flex}
+.utool{border-bottom:1px solid var(--line-soft)}
+.utool:last-child{border-bottom:0}
+.utrow{padding:0 10px;min-height:46px;cursor:pointer}
+.utrow > div{padding:7px 8px;min-width:0}
+.utrow:hover{background:var(--surface)}
+.utool.open > .utrow{background:#f2f7fb}
+.utname{display:flex;align-items:center;gap:9px;font-weight:600;min-width:0}
+.utname .ico{width:26px;height:26px;border-radius:7px;background:var(--info-bg);color:var(--blue);
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.utname .ico svg{width:15px;height:15px}
+.ufrac{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12.5px}
+.ufrac b{font-weight:500}
+.ufrac span{color:var(--faint)}
+.utbody{padding:12px 14px 16px;border-top:1px solid var(--line-soft);background:#fbfcfe}
+
+/* ---------- level 3: item table ---------- */
+.uitbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table.uitbl{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;min-width:940px}
+table.uitbl th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+  font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);background:#edf2f7;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:static}
+table.uitbl td{padding:8px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+table.uitbl tr:last-child td{border-bottom:0}
+table.uitbl tbody tr:hover{background:var(--surface)}
+table.uitbl .r{text-align:right}
+.uiname a{color:var(--ink);font-weight:600;text-decoration:none}
+.uiname a:hover{color:var(--blue);text-decoration:underline}
+.uiname small{display:block;color:var(--faint);font-size:11px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.udt{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap;font-size:11.5px}
+.udt.due{color:var(--ink);font-weight:500}
+.ucnt{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.ucnt .bar{width:64px;height:4px}
+.ucnt .bar i{transition:none}
+.ucnt.ev .bar i{background:var(--green-mark)}
+.uxtra{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:inline-block;max-width:100%;vertical-align:bottom}
+.uxtra b{color:var(--ink)}
+.usrc{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
+.usrc svg{width:13px;height:13px;flex:0 0 auto}
+
+/* ---------- timeline ---------- */
+.utl{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px 10px}
+.utl-h{margin-bottom:6px}
+.utl-h h3{margin:0;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.utl-h p{margin:4px 0 0;font-size:12.5px;color:var(--ink);max-width:80ch;line-height:1.5}
+.ulegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--muted);margin:6px 0 8px}
+.ulegend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.ulegend svg{flex:0 0 auto}
+.utl-svg{width:100%;overflow-x:auto}
+.utl-svg svg{display:block}
+.utl-note{font-size:11.5px;color:var(--faint);margin-top:6px}
+.utl-empty{padding:18px;text-align:center;color:var(--faint);font-size:12.5px}
+
+.utip{position:fixed;z-index:10002;pointer-events:none;background:var(--ink);color:#fff;font-size:12px;line-height:1.45;
+  padding:8px 10px;border-radius:7px;box-shadow:0 8px 22px rgba(16,32,52,.3);max-width:380px;display:none}
+.utip b{font-weight:600}
+.utip .d{color:#b8c6d4}
+.utip .wl{display:grid;grid-template-columns:auto auto;gap:1px 12px;margin-top:4px}
+.uhas-tip{cursor:help;text-decoration:underline dotted var(--faint);text-underline-offset:3px}
+.uhas-tip:focus-visible{outline:2px solid var(--amber);outline-offset:2px;border-radius:3px}
+.uempty{padding:34px 20px;text-align:center;color:var(--faint);font-size:13px}
+
+@media (max-width:720px){ .ucbody{padding-left:14px} }
 </style>
 </head>
 <body>
@@ -860,7 +997,64 @@ textarea.source{
       </section>
 
 
-      <!-- ===================== 6. COPY COURSE BATCH ===================== -->
+      <!-- =================== 6. INSTRUCTOR TOOL USAGE =================== -->
+      <section class="tool" data-tool="usage">
+        <button type="button" class="tool-head" aria-expanded="false">
+          <span class="tt">
+            <span class="nm">Instructor Tool Usage</span>
+            <span class="ds">How Dropbox, Discussions, Quizzes and Grades are being used</span>
+          </span>
+          <span class="rt"><span class="tool-badge js-badge">Not run</span><span class="arrow">▾</span></span>
+        </button>
+        <div class="tool-body">
+          <div class="banner info">
+            <b>What this report covers</b>
+            Pick a department or a faculty member (or both), then optionally narrow to specific courses. Only items students can see and students on the classlist are counted.
+          </div>
+          <div class="row">
+            <div class="col">
+              <label class="lab numbered" for="uDeptBtn"><span class="ustep">1</span>Department</label>
+              <button type="button" class="picker-btn js-deptbtn" id="uDeptBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span class="js-deptlabel">Select a term at the top first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="picks js-deptpicks"></div>
+            </div>
+            <div class="col">
+              <label class="lab numbered" for="uCourseBtn"><span class="ustep">2</span>Courses <span class="uopt-note">(optional)</span></label>
+              <button type="button" class="picker-btn js-coursebtn" id="uCourseBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span class="js-courselabel">Pick a department or faculty first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="picks js-coursepicks"></div>
+            </div>
+            <div class="col">
+              <label class="lab numbered" for="uFacBtn"><span class="ustep">3</span>Faculty <span class="uopt-note">(optional)</span></label>
+              <button type="button" class="picker-btn js-facbtn" id="uFacBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span class="js-faclabel">Select a term at the top first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="picks js-facpicks"></div>
+              <div class="hint js-fachint"></div>
+            </div>
+          </div>
+          <div class="actions">
+            <span class="btn-guard"><button class="btn primary js-run" disabled>Display courses</button></span>
+            <button class="btn ghost js-refetch" hidden>Re-scan from Brightspace</button>
+            <button class="btn ghost js-stop" hidden>Stop</button>
+            <span class="note js-hint"></span>
+          </div>
+          <div class="stale-bar js-stale" hidden>Terms changed — display the courses again to update this report.</div>
+          <div class="prog js-prog" hidden>
+            <div class="prog-line"><span class="js-msg">Starting…</span><span class="js-count"></span></div>
+            <div class="bar"><i class="js-bar"></i></div>
+            <div class="prog-sub"><span class="js-rate"></span><span class="js-calls"></span></div>
+          </div>
+          <div class="res js-res" hidden></div>
+        </div>
+      </section>
+
+      <!-- ===================== 7. COPY COURSE BATCH ===================== -->
       <section class="tool" data-tool="copybatch">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -894,7 +1088,7 @@ textarea.source{
         </div>
       </section>
 
-      <!-- ================ 7. COURSE ENROLLMENT BATCH CSV ================ -->
+      <!-- ================ 8. COURSE ENROLLMENT BATCH CSV ================ -->
       <section class="tool" data-tool="enrollbatch">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -923,7 +1117,7 @@ textarea.source{
         </div>
       </section>
 
-      <!-- ====================== 8. POST NEWS BATCH ====================== -->
+      <!-- ====================== 9. POST NEWS BATCH ====================== -->
       <section class="tool" data-tool="newsbatch">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -1026,6 +1220,7 @@ const CONFIG = {
   forbiddenModules: ['Learning Content'],
 
   /* --- Instructor last access --- */
+  /* instructorRoles is shared with Instructor Tool Usage below. */
   instructorRoles:   ['Instructor', 'Faculty'],   // EDIT: classlist roles that count as the instructor
   maxClasslistPages: 40,
   buckets: [
@@ -1037,6 +1232,23 @@ const CONFIG = {
 
   /* --- Attendance --- */
   attendanceMarks: ['P','A','T'],
+
+  /* --- Instructor tool usage --- */
+  usageStudentRoles: ['Student', 'Learner'],   // EDIT: classlist roles that count as students
+  /* "Modified By" names in a grade event log that are Brightspace itself
+     (auto-zeros at the due date, etc.), not a person. */
+  usageSystemUsers:  ['D2LSupport'],
+  /* Grade item types counted as grade items (categories and calculated /
+     final grades are left out). */
+  usageGradeTypes:   ['Numeric', 'PassFail', 'SelectBox', 'Text'],
+  /* Feedback time = days from the due date (or the student's own submission,
+     if later) to the instructor's first grade or feedback for that student. */
+  turnaround: [
+    { key:'green',  label:'Within 3 days', test:d => d <= 3  },
+    { key:'yellow', label:'4 – 7 days',    test:d => d <= 7  },
+    { key:'orange', label:'8 – 14 days',   test:d => d <= 14 },
+    { key:'red',    label:'Over 14 days',  test:() => true   }
+  ],
 
   /* --- Copy Course Batch --- */
   copyConcurrency: 3,           // copy jobs are heavy — keep this modest
@@ -2063,6 +2275,7 @@ async function loadTerms() {
     t.setBadge('Not run', '');
     t.hintEl.textContent = '';
     if (t.refetchBtn) t.refetchBtn.hidden = true;
+    if (t.onReset) t.onReset();   // a report with its own pickers clears them too
   }
   $('termBtn').disabled = true;
   $('termBtnLabel').textContent = 'Finding your terms…';
@@ -4243,7 +4456,7 @@ class PickTool extends Tool {
 }
 
 /* ==========================================================================
-   6. COPY COURSE BATCH
+   7. COPY COURSE BATCH
    Queue an LE copy job per selected course, then watch each one to a terminal
    state. Two things the API is strict about: Components must be omitted to
    copy everything (an empty array is a documented 400), and a session-auth
@@ -4698,7 +4911,7 @@ function floatSet(done, total, sub) {
 function floatClose() { $('copyScrim').hidden = true; }
 
 /* ==========================================================================
-   7. COURSE ENROLLMENT BATCH — CSV BUILDER
+   8. COURSE ENROLLMENT BATCH — CSV BUILDER
    Nothing here changes Brightspace. Displaying the courses costs no API calls
    at all: the shared scan at the top of the page already has every field the
    CSV needs. One line per selected course, no header row.
@@ -5228,7 +5441,7 @@ class EnrollBatchTool extends PickTool {
 
 
 /* ==========================================================================
-   8. POST NEWS BATCH — write a news item once, post it into many courses.
+   9. POST NEWS BATCH — write a news item once, post it into many courses.
 
    The news-item form is built ONCE and re-attached on every repaint rather
    than rebuilt. The pick table above it redraws on every filter, search and
@@ -6033,6 +6246,1869 @@ class NewsBatchTool extends PickTool {
   }
 }
 
+/* ==========================================================================
+   6. INSTRUCTOR TOOL USAGE
+   How each course's Dropbox, Discussions, Quizzes and Grades are being used:
+   what was due, what students turned in, and when the instructor evaluated it.
+
+   Three levels of loading, so a whole department stays cheap:
+     Display courses  -> per course: roster + the four tool lists (counts)
+     Open a course    -> per item: submissions, posts, attempts, grades
+     Open a tool      -> per item: grade event logs (who graded, when), or the
+                         tool's own learner page when an item has no grade
+                         item, for the due-vs-feedback timeline
+
+   Everything is kept inside this closure. The panel shell already owns the
+   names .tool, .tools, .stat and TOOLS, so the markup this builds is
+   u-prefixed and the helpers below are private.
+   ========================================================================== */
+const ToolUsageTool = (() => {
+
+  let U = null;                                    // the one instance
+  const $u  = sel => U.body.querySelector(sel);
+  const $ua = sel => [...U.body.querySelectorAll(sel)];
+
+  const DAY = 86400000;
+  const NO_ID = '0';
+  const lc = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
+  const isList = x => Array.isArray(x);
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity:'base', numeric:true });
+  const numId = x => Number(x) || 0;
+  const cssId = id => (window.CSS && CSS.escape) ? CSS.escape(id) : id;
+  const LP = () => state.versions.lp;
+  const LE = () => state.versions.le;
+
+  /* Classlist roles, matched exactly (case-insensitive) against the role name.
+     instructorRoles is shared with the Last Date Instructor Accessed report. */
+  const ROLE_FAC = new Set(CONFIG.instructorRoles.map(lc));
+  const ROLE_STU = new Set(CONFIG.usageStudentRoles.map(lc));
+  const SYS_USERS = new Set(CONFIG.usageSystemUsers.map(lc));
+
+  /* ---------------------------------- dates ---------------------------------- */
+  const toDate = v => { if (!v) return null; const d = v instanceof Date ? v : new Date(v); return isNaN(d) ? null : d; };
+  const DT_PARTS = new Intl.DateTimeFormat('en-US', { timeZone:CONFIG.timeZone, month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', hour12:true });
+  const D_SHORT  = new Intl.DateTimeFormat('en-US', { timeZone:CONFIG.timeZone, month:'short', day:'numeric' });
+  function fmtDT(v) {
+    const d = toDate(v); if (!d) return '';
+    const p = DT_PARTS.formatToParts(d).reduce((o, x) => (o[x.type] = x.value, o), {});
+    return p.month + ' ' + p.day + ', ' + p.year + ' ' + p.hour + ':' + p.minute + ' ' + p.dayPeriod;
+  }
+  const fmtD = v => { const d = toDate(v); return d ? D_SHORT.format(d) : ''; };
+  function fmtDays(d) { if (d == null) return '—'; if (d < 1) return 'under 1 day'; const n = Math.round(d); return n + ' day' + (n === 1 ? '' : 's'); }
+  function shortDays(d) { if (d == null) return '—'; if (d < 1) return '<1d'; return Math.round(d) + 'd'; }
+  function median(a) {
+    const v = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y);
+    if (!v.length) return null;
+    const m = v.length >> 1;
+    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+  }
+  const turnKey = d => { if (d == null) return 'none'; for (const b of CONFIG.turnaround) if (b.test(d)) return b.key; return 'red'; };
+  const turnLabel = k => { const b = CONFIG.turnaround.find(x => x.key === k); return b ? b.label : ''; };
+  const round1 = v => v == null ? '' : Math.round(v * 10) / 10;
+
+  /* The page's own DATE_RE is used for classlist last-access cells; this one
+     also tolerates "Sep 21, 2026 at 7:35 AM", which the grade event log and
+     the Dropbox "Published" tooltips both use. */
+  const UMON = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
+  const U_DATE_SRC = '([A-Za-z]{3,9})\\.?\\s+(\\d{1,2}),\\s+(\\d{4})(?:[\\s,]+(?:at\\s+)?(\\d{1,2}):(\\d{2})(?:\\s*([AaPp])\\.?[Mm]\\.?)?)?';
+  const U_DATE_RE = new RegExp(U_DATE_SRC);
+  function dateFromMatch(m, off) {
+    off = off || 1;
+    const mo = UMON[String(m[off]).slice(0, 3).toLowerCase()];
+    if (mo == null) return null;
+    let h = 0, min = 0;
+    if (m[off + 3] != null) {
+      const hh = Number(m[off + 3]); min = Number(m[off + 4]);
+      if (m[off + 5]) { h = hh % 12; if (/p/i.test(m[off + 5])) h += 12; } else h = hh;
+    }
+    const d = new Date(Number(m[off + 2]), mo, Number(m[off + 1]), h, min);
+    return isNaN(d) ? null : d;
+  }
+  const parseDate = str => { const m = String(str || '').match(U_DATE_RE); return m ? dateFromMatch(m, 1) : null; };
+
+  /* --------------------------------- network --------------------------------- */
+  /* The page's getPaged bookmarks every shape; several of the endpoints below
+     page with Objects + Next instead, so this walks both the way the
+     standalone page did and returns the same list. */
+  async function getList(path, onPage) {
+    const out = [];
+    let url = path, guard = 0;
+    while (url && guard++ < 400) {
+      const data = await getJSON(url);
+      if (data == null) break;
+      if (Array.isArray(data)) { out.push(...data); break; }
+      if (Array.isArray(data.Items)) {
+        out.push(...data.Items);
+        const pi = data.PagingInfo || {};
+        url = (pi.HasMoreItems && pi.Bookmark)
+          ? path + (path.indexOf('?') >= 0 ? '&' : '?') + 'bookmark=' + encodeURIComponent(pi.Bookmark)
+          : null;
+      } else if (Array.isArray(data.Objects)) {
+        out.push(...data.Objects);
+        url = data.Next || null;
+      } else break;
+      if (onPage && onPage(out.length) === false) break;
+    }
+    return out;
+  }
+
+  /* Soft cap on tasks; the page's request semaphore does the real limiting, so
+     a nested pool (courses -> items) never exceeds the page's concurrency. */
+  function pool(items, fn, ctl, cap) {
+    ctl = ctl || { cancelled:false };
+    cap = cap || Math.max(4, net.n * 2);
+    return new Promise(resolve => {
+      let i = 0, active = 0, done = false;
+      const finish = () => { if (!done) { done = true; resolve(); } };
+      const pump = () => {
+        if (ctl.cancelled) { if (active === 0) finish(); return; }
+        while (active < cap && i < items.length) {
+          const item = items[i++];
+          active++;
+          Promise.resolve().then(() => fn(item))
+            .catch(e => dbg('tool usage task failed', e && e.message))
+            .then(() => { active--; pump(); });
+        }
+        if (active === 0 && i >= items.length) finish();
+      };
+      if (!items.length) finish(); else pump();
+    });
+  }
+
+  /* ------------------------------- tool catalogue ------------------------------- */
+  const FOUR = [
+    { key:'dropbox',    name:'Dropbox',     icon:'dropbox',    extra:'Awaiting evaluation' },
+    { key:'discussion', name:'Discussions', icon:'discussion', extra:'Instructor replies' },
+    { key:'quiz',       name:'Quizzes',     icon:'quiz',       extra:'Attempts' },
+    { key:'grades',     name:'Grades',      icon:'grades',     extra:'Source' }
+  ];
+  const SUMKEY = { dropbox:'folders', discussion:'topics', quiz:'quizzes', grades:'grades' };
+  const ICONS = {
+    dropbox:    '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M18 12v5a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1v-5a1 1 0 0 1 2 0v4h14v-4a1 1 0 0 1 2 0z"/><path fill="currentColor" d="M13.85 3.15l-2.99-3A.507.507 0 0 0 10.5 0H5.4A1.417 1.417 0 0 0 4 1.43v11.14A1.417 1.417 0 0 0 5.4 14h7.2a1.417 1.417 0 0 0 1.4-1.43V3.5a.47.47 0 0 0-.15-.35zM7 2h1a1 1 0 0 1 0 2H7a1 1 0 0 1 0-2zm4 10H7a1 1 0 0 1 0-2h4a1 1 0 0 1 0 2zm0-4H7a1 1 0 0 1 0-2h4a1 1 0 0 1 0 2z"/></svg>',
+    discussion: '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M12 8v5a2.006 2.006 0 0 1-2 2H6l-2.29 2.71A1.007 1.007 0 0 1 3 18a.84.84 0 0 1-.38-.08A.987.987 0 0 1 2 17v-2a1.5 1.5 0 0 1-.37-.04 1.98 1.98 0 0 1-1.59-1.59A1.5 1.5 0 0 1 0 13V8a1.5 1.5 0 0 1 .04-.37 1.98 1.98 0 0 1 1.59-1.59A1.5 1.5 0 0 1 2 6h8a2.006 2.006 0 0 1 2 2z"/><path fill="currentColor" d="M16 0H8a1.5 1.5 0 0 0-.37.04 1.98 1.98 0 0 0-1.59 1.59A1.5 1.5 0 0 0 6 2v2h4a4 4 0 0 1 4 4v1h2a2.006 2.006 0 0 0 2-2V2a2.006 2.006 0 0 0-2-2z"/></svg>',
+    quiz:       '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M14.6 0H3.4A1.417 1.417 0 0 0 2 1.43v15.14A1.417 1.417 0 0 0 3.4 18h11.2a1.417 1.417 0 0 0 1.4-1.43V1.43A1.417 1.417 0 0 0 14.6 0zM9 16a1 1 0 1 1 1-1 1 1 0 0 1-1 1zm1-6.13V12a1 1 0 0 1-2 0V9a1 1 0 0 1 1-1 2 2 0 1 0-2-2 1 1 0 0 1-2 0 4 4 0 1 1 5 3.87z"/></svg>',
+    grades:     '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M13.94 3.68a1.64 1.64 0 0 0-.83-1.05 1.71 1.71 0 0 0-.49-1.25 1.665 1.665 0 0 0-1.25-.49A1.678 1.678 0 0 0 9 .26a1.678 1.678 0 0 0-2.37.63 1.665 1.665 0 0 0-1.25.49 1.71 1.71 0 0 0-.49 1.25A1.678 1.678 0 0 0 4.26 5a1.678 1.678 0 0 0 .63 2.37 1.71 1.71 0 0 0 .49 1.25 1.628 1.628 0 0 0 1.25.49 1.393 1.393 0 0 0 .37.46v8.15a.264.264 0 0 0 .07.19.214.214 0 0 0 .18.09.234.234 0 0 0 .17-.07l.01-.01L9 16.5l1.58 1.43a.234.234 0 0 0 .17.07.214.214 0 0 0 .18-.09.264.264 0 0 0 .07-.19V9.57a1.393 1.393 0 0 0 .37-.46 1.628 1.628 0 0 0 1.25-.49 1.71 1.71 0 0 0 .49-1.25A1.678 1.678 0 0 0 13.74 5a1.64 1.64 0 0 0 .2-1.32zM9 7a2 2 0 1 1 2-2 2 2 0 0 1-2 2z"/></svg>',
+    people:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M17 4a4 4 0 0 1 0 8"/><path d="M22 21v-1a6 6 0 0 0-4-5.6"/></svg>',
+    course:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
+  };
+  const CARET = '<span class="ucaret" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span>';
+
+  /* ------------------------------ course records ------------------------------
+     The dashboard already read every course once at load, and that payload
+     carries the Department, so the department list costs no API call. */
+  function mine() {
+    return coursesForTerms(selectedTerms()).map(w => {
+      const d = w.co && w.co.Department;
+      const did = d && (d.Identifier != null ? d.Identifier : d.Id);
+      return {
+        id:       String(w.courseId),
+        name:     String(w.courseName || ''),
+        code:     String(w.courseCode || ''),
+        termId:   String(w.term.id),
+        termName: String(w.term.name),
+        deptId:   did ? String(did) : NO_ID,
+        deptName: did ? (String((d && d.Name) || '').trim() || 'Department ' + did) : 'No department'
+      };
+    });
+  }
+
+  /* --------------------------------- pickers --------------------------------- */
+  const P = {};
+  let openP = null;
+
+  function deptOptions() {
+    const m = new Map();
+    for (const c of mine()) {
+      if (!m.has(c.deptId)) m.set(c.deptId, { id:c.deptId, name:c.deptName, n:0 });
+      m.get(c.deptId).n++;
+    }
+    return [...m.values()].sort(byName);
+  }
+  const facKey = f => f.id ? 'u' + f.id : 'n:' + lc(f.name);
+  const teaches = (c, keys) => { const ro = U.rosters.get(c.id); return !!ro && ro.faculty.some(f => keys.has(facKey(f))); };
+  /* Brightspace renders classlist names "Surname, Given", so the surname is
+     what comes before the comma; fall back to the last word when a name has
+     no comma ("Marcus Reyes"). */
+  const lastName = n => {
+    const s = String(n || '').trim();
+    const i = s.indexOf(',');
+    return (i > 0 ? s.slice(0, i) : s.split(/\s+/).pop()).toLowerCase();
+  };
+
+  function facultyScope() {
+    const d = P.dept.picked;
+    return mine().filter(c => !d.size || d.has(c.deptId));
+  }
+  function courseRecords() {
+    const depts = P.dept.picked, fac = P.fac ? P.fac.picked : new Set();
+    return mine()
+      .filter(c => (!depts.size || depts.has(c.deptId)) && (!fac.size || teaches(c, fac)))
+      .sort(byName);
+  }
+  function courseOptions() {
+    const multiTerm = selectedTerms().length > 1;
+    return courseRecords().map(c => ({ id:c.id, name:c.name, sub:c.code + (multiTerm ? ' · ' + c.termName : '') }));
+  }
+  function facultyOptions() {
+    const m = new Map();
+    for (const c of facultyScope()) {
+      const ro = U.rosters.get(c.id);
+      if (!ro) continue;
+      for (const f of ro.faculty) {
+        const k = facKey(f);
+        if (!m.has(k)) m.set(k, { id:k, name:f.name, n:0, depts:new Set() });
+        const o = m.get(k); o.n++; o.depts.add(c.deptName);
+      }
+    }
+    return [...m.values()].map(o => ({ id:o.id, name:o.name, n:o.n, sub:[...o.depts].sort().join(' · ') }))
+      .sort((a, b) => lastName(a.name).localeCompare(lastName(b.name)) || byName(a, b));
+  }
+  function targetCourses() {
+    const recs = courseRecords();
+    return P.course.picked.size ? recs.filter(c => P.course.picked.has(c.id)) : recs;
+  }
+
+  /* Faculty can only be listed once each course's classlist has been read, so
+     that read happens when the Faculty picker is opened and is cached — the
+     course scan below re-uses it rather than reading the roster twice. */
+  let rosterPaint = 0;
+  function paintRosterProg(force) {
+    const now = Date.now();
+    if (!force && now - rosterPaint < 300) return;
+    rosterPaint = now;
+    const j = U.rosterJob;
+    const fails = facultyScope().filter(c => U.rosterFail.has(c.id)).length;
+    const el = $u('.js-fachint');
+    if (el) el.textContent = j
+      ? 'Reading faculty from the classlists… ' + j.done + ' / ' + j.total + ' courses'
+      : fails ? fails + ' classlist' + (fails === 1 ? '' : 's') + ' couldn\'t be read, so those courses can\'t be matched to faculty.' : '';
+    if (openP === P.fac || openP === P.course) renderOptions(openP);
+  }
+  async function ensureRosters(list) {
+    if (U.rosterJob) await U.rosterJob.promise;
+    const need = list.filter(c => !U.rosters.has(c.id) && !U.rosterFail.has(c.id));
+    if (!need.length) return;
+    const job = { done:0, total:need.length };
+    U.rosterJob = job;
+    paintRosterProg(true);
+    job.promise = pool(need, async c => {
+      try { U.rosters.set(c.id, await getRoster(c.id)); }
+      catch (e) { U.rosterFail.set(c.id, e.message || String(e)); }
+      job.done++;
+      paintRosterProg(false);
+    });
+    await job.promise;
+    U.rosterJob = null;
+    paintRosterProg(true);
+    cascade();
+  }
+
+  function makePicker(key, cfg) {
+    const menu = document.createElement('div');
+    menu.className = 'menu';
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-multiselectable', 'true');
+    menu.innerHTML =
+      '<div class="menu-top"><input type="search" placeholder="' + esc(cfg.search) + '" autocomplete="off">' +
+      '<button type="button" data-a="all">All</button><button type="button" data-a="none">None</button></div>' +
+      '<div class="menu-status" hidden></div><div class="menu-list"></div>' +
+      '<div class="menu-foot"><span>None selected</span><button type="button" data-a="done">Done</button></div>';
+    document.body.appendChild(menu);
+
+    const p = {
+      key, cfg, menu,
+      btn: $u(cfg.btn), label: $u(cfg.label), picksEl: $u(cfg.picks),
+      input: menu.querySelector('input'),
+      status: menu.querySelector('.menu-status'),
+      list: menu.querySelector('.menu-list'),
+      count: menu.querySelector('.menu-foot span'),
+      picked: new Set(), cursor: -1
+    };
+    p.btn.onclick = e => { e.stopPropagation(); openPicker(p, openP !== p); };
+    p.input.oninput = () => { p.cursor = -1; renderOptions(p); };
+    menu.addEventListener('click', e => e.stopPropagation());
+    menu.querySelector('[data-a="all"]').onclick  = () => { visibleOpts(p).forEach(o => p.picked.add(o.id)); renderOptions(p); cascade(); };
+    menu.querySelector('[data-a="none"]').onclick = () => { p.picked.clear(); renderOptions(p); cascade(); };
+    menu.querySelector('[data-a="done"]').onclick = () => { openPicker(p, false); p.btn.focus(); };
+    P[key] = p;
+    return p;
+  }
+  function visibleOpts(p) {
+    const q = p.input.value.trim().toLowerCase();
+    return p.cfg.options().filter(o => !q || o.name.toLowerCase().includes(q) || String(o.sub || '').toLowerCase().includes(q));
+  }
+  function placeMenu(p) {
+    const b = p.btn.getBoundingClientRect(), m = p.menu;
+    const w = Math.max(300, b.width);
+    m.style.left  = Math.max(6, Math.min(b.left, window.innerWidth - w - 6)) + 'px';
+    m.style.width = w + 'px';
+    const below = window.innerHeight - b.bottom;
+    if (below < 260 && b.top > below) { m.style.top = ''; m.style.bottom = (window.innerHeight - b.top + 4) + 'px'; }
+    else { m.style.bottom = ''; m.style.top = (b.bottom + 4) + 'px'; }
+  }
+  function openPicker(p, on) {
+    if (openP && openP !== p) openPicker(openP, false);
+    p.menu.dataset.open = on ? '1' : '0';
+    p.btn.setAttribute('aria-expanded', String(!!on));
+    if (on) {
+      openP = p;
+      placeMenu(p);
+      p.input.value = ''; p.cursor = -1;
+      renderOptions(p);                 // rebuilt from the current terms every time it opens
+      p.input.focus();
+      if (p === P.fac || (p === P.course && P.fac.picked.size)) ensureRosters(facultyScope());
+    } else if (openP === p) openP = null;
+  }
+  function renderOptions(p) {
+    const list = visibleOpts(p);
+    const st = p.cfg.status ? p.cfg.status() : '';
+    p.status.hidden = !st; p.status.textContent = st;
+    const keepScroll = p.list.scrollTop;
+    if (!list.length) {
+      p.list.innerHTML = '<div class="menu-empty">' + esc(st ? 'Reading faculty…' : p.cfg.empty) + '</div>';
+    } else {
+      p.list.innerHTML = list.map((o, i) =>
+        '<div class="opt" role="option" data-id="' + esc(o.id) + '" data-i="' + i + '" aria-selected="' + p.picked.has(o.id) + '">' +
+          '<span class="box"></span><span class="nm">' + esc(o.name) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' +
+          (o.n != null ? '<span class="id">' + o.n + (o.n === 1 ? ' course' : ' courses') + '</span>' : '') +
+        '</div>').join('');
+      [...p.list.querySelectorAll('.opt')].forEach(el => {
+        el.onclick = () => togglePick(p, el.dataset.id);
+        el.onmouseenter = () => { p.cursor = Number(el.dataset.i); paintCursorP(p); };
+      });
+    }
+    p.list.scrollTop = keepScroll;
+    paintCursorP(p);
+    p.count.textContent = p.picked.size ? p.picked.size + ' selected' : 'None selected';
+  }
+  const paintCursorP = p => [...p.list.querySelectorAll('.opt')].forEach(el => el.classList.toggle('cursor', Number(el.dataset.i) === p.cursor));
+
+  /* Picking must not close the menu, so patch the one row that changed rather
+     than re-rendering the list under the click. */
+  function togglePick(p, id) {
+    if (p.picked.has(id)) p.picked.delete(id); else p.picked.add(id);
+    const el = p.list.querySelector('.opt[data-id="' + cssId(id) + '"]');
+    if (el) el.setAttribute('aria-selected', String(p.picked.has(id)));
+    p.count.textContent = p.picked.size ? p.picked.size + ' selected' : 'None selected';
+    cascade();
+  }
+  function renderChips(p, opts) {
+    const picked = opts.filter(o => p.picked.has(o.id));
+    const MAX = 8;
+    p.picksEl.innerHTML = picked.slice(0, MAX).map(o =>
+      '<span class="pick" title="' + esc(o.name) + '"><span>' + esc(o.name) + '</span>' +
+      '<button type="button" data-id="' + esc(o.id) + '" aria-label="Remove ' + esc(o.name) + '">&times;</button></span>').join('') +
+      (picked.length > MAX ? '<span class="pick more">+' + (picked.length - MAX) + ' more</span>' : '');
+    [...p.picksEl.querySelectorAll('button')].forEach(b => b.onclick = e => { e.stopPropagation(); togglePick(p, b.dataset.id); });
+  }
+
+  /* Keeps department -> courses -> faculty consistent against the terms picked
+     at the top: a choice that no longer exists under them is dropped. */
+  function cascade() {
+    if (!U || !P.dept) return;
+    const hasTerms = selectedTerms().length > 0 && !!state.courses;
+    const prune = (p, opts) => {
+      const ok = new Set(opts.map(o => o.id));
+      [...p.picked].forEach(id => { if (!ok.has(id)) p.picked.delete(id); });
+      return opts;
+    };
+    const dOpts = prune(P.dept, hasTerms ? deptOptions() : []);
+    // never drop a pick while the classlists it depends on are still arriving
+    const fOpts = U.rosterJob ? facultyOptions() : prune(P.fac, hasTerms ? facultyOptions() : []);
+    const cOpts = U.rosterJob ? courseOptions() : prune(P.course, hasTerms ? courseOptions() : []);
+    const hasD = P.dept.picked.size > 0, hasF = P.fac.picked.size > 0;
+
+    P.dept.btn.disabled   = !hasTerms || !dOpts.length;
+    P.fac.btn.disabled    = !hasTerms;
+    P.course.btn.disabled = !hasTerms || !(hasD || hasF);
+
+    const lbl = (p, opts, none, plural) => {
+      const picked = opts.filter(o => p.picked.has(o.id));
+      p.label.textContent = !picked.length ? none : picked.length === 1 ? picked[0].name : picked.length + ' ' + plural + ' selected';
+    };
+    if (!hasTerms) P.dept.label.textContent = 'Select a term at the top first';
+    else if (!dOpts.length) P.dept.label.textContent = 'No departments in those terms';
+    else lbl(P.dept, dOpts, hasF ? 'Any department' : 'Select a department…', 'departments');
+
+    if (!hasTerms) P.fac.label.textContent = 'Select a term at the top first';
+    else lbl(P.fac, fOpts, 'Any faculty', 'faculty');
+
+    if (!hasTerms || !(hasD || hasF)) P.course.label.textContent = 'Pick a department or faculty first';
+    else lbl(P.course, cOpts, 'All ' + cOpts.length + ' course' + (cOpts.length === 1 ? '' : 's') + (hasF ? ' they teach' : ' in the department'), 'courses');
+
+    renderChips(P.dept, dOpts); renderChips(P.fac, fOpts); renderChips(P.course, cOpts);
+
+    const ready = hasTerms && (hasD || hasF);
+    U.runBtn.disabled = U.running || !ready;
+    if (!U.running) {
+      const n = targetCourses().length;
+      U.hintEl.textContent = !ready ? (U.lastRun || '')
+        : (hasF && U.rosterJob) ? 'Matching courses to faculty…'
+        : plural(n, 'course') + ' will be listed.';
+    }
+  }
+
+  /* ------------------------------- report model ------------------------------- */
+  function repFor(c) {
+    let r = U.reports.get(c.id);
+    if (!r) {
+      r = { c, sum:null, sumState:'wait', sumErr:'', det:null, detState:'wait', detProg:{ done:0, total:0 },
+            open:false, toolOpen:{}, timing:{}, timingProg:{}, evlogs:new Map() };
+      U.reports.set(c.id, r);
+    }
+    r.c = c;
+    return r;
+  }
+  function resetRep(r) {
+    U.rosters.delete(r.c.id); U.rosterFail.delete(r.c.id);
+    Object.assign(r, { sum:null, sumState:'wait', sumErr:'', det:null, detState:'wait',
+                       detProg:{ done:0, total:0 }, timing:{}, timingProg:{}, evlogs:new Map() });
+  }
+
+  /* ---------- level 1: roster + the four tool lists ---------- */
+  async function attempt(fn) { try { return await fn(); } catch (e) { return { error: (e && e.message) || String(e) }; } }
+
+  async function getRoster(ou) {
+    let items = null;
+    try { items = await getList('/d2l/api/lp/' + LP() + '/enrollments/orgUnits/' + ou + '/users/'); }
+    catch (e) { dbg('roster api failed', ou, e.message); }
+    if (items) {
+      const students = [], faculty = [];
+      for (const it of items) {
+        const u = it.User || {}, role = lc(it.Role && it.Role.Name);
+        const rec = { id:String(u.Identifier), name:String(u.DisplayName || ((u.FirstName || '') + ' ' + (u.LastName || '')).trim() || 'User ' + u.Identifier) };
+        if (ROLE_STU.has(role)) students.push(rec);
+        else if (ROLE_FAC.has(role)) faculty.push(rec);
+      }
+      return { students, faculty, source:'api' };
+    }
+    // Fallback: the classlist page (names only, no ids).
+    const html = await getHTML('/d2l/lms/classlist/classlist.d2l?ou=' + ou);
+    const rows = parseClasslistRoles(new DOMParser().parseFromString(html, 'text/html'));
+    return {
+      students: rows.filter(r => ROLE_STU.has(lc(r.role))).map(r => ({ id:null, name:r.name })),
+      faculty:  rows.filter(r => ROLE_FAC.has(lc(r.role))).map(r => ({ id:null, name:r.name })),
+      source:'classlist'
+    };
+  }
+
+  async function getFolders(ou) {
+    const list = await getList('/d2l/api/le/' + LE() + '/' + ou + '/dropbox/folders/');
+    return list.filter(f => !f.IsHidden).map(f => ({
+      id: String(f.Id), name: String(f.Name || ''),
+      start: (f.Availability && f.Availability.StartDate) || null,
+      end:   (f.Availability && f.Availability.EndDate) || null,
+      due:   f.DueDate || null,
+      gradeItemId: f.GradeItemId ? String(f.GradeItemId) : null,
+      totalUsers: f.TotalUsers, withSub: f.TotalUsersWithSubmissions, withFb: f.TotalUsersWithFeedback,
+      outOf: f.Assessment && f.Assessment.ScoreDenominator
+    }));
+  }
+
+  async function getTopics(ou) {
+    const forums = (await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/')).filter(f => !f.IsHidden);
+    const out = [];
+    await pool(forums, async f => {
+      const ts = await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/' + f.ForumId + '/topics/');
+      for (const t of ts) {
+        if (t.IsHidden) continue;
+        out.push({
+          id: String(t.TopicId), forumId: String(f.ForumId), forumName: String(f.Name || ''),
+          name: String(t.Name || ''),
+          start: t.StartDate || t.UnlockStartDate || null,
+          end:   t.EndDate || t.UnlockEndDate || null,
+          due:   t.DueDate || null,
+          scored: (t.ScoreOutOf != null && Number(t.ScoreOutOf) > 0) || (t.ScoringType != null && t.ScoringType !== 0 && t.ScoringType !== 'None'),
+          gradeItemId: t.GradeItemId ? String(t.GradeItemId) : null,
+          order: out.length
+        });
+      }
+    });
+    return out.sort((a, b) => a.forumName.localeCompare(b.forumName) || Number(a.id) - Number(b.id));
+  }
+
+  async function getQuizzes(ou) {
+    const list = await getList('/d2l/api/le/' + LE() + '/' + ou + '/quizzes/');
+    return list.filter(q => q.IsActive !== false).map(q => ({
+      id: String(q.QuizId), name: String(q.Name || ''),
+      start: q.StartDate || null, end: q.EndDate || null, due: q.DueDate || null,
+      gradeItemId: q.GradeItemId ? String(q.GradeItemId) : null
+    }));
+  }
+
+  async function getGrades(ou) {
+    const list = await getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/');
+    const types = new Set(CONFIG.usageGradeTypes.map(lc));
+    return list.filter(g => types.has(lc(g.GradeType)) && !g.IsHidden).map(g => ({
+      id: String(g.Id), name: String(g.Name || ''), type: String(g.GradeType || ''),
+      max: g.MaxPoints, tool: g.AssociatedTool || null
+    }));
+  }
+
+  async function scanSummary(r) {
+    r.sumState = 'load';
+    const ou = r.c.id;
+    const [roster, folders, topics, quizzes, grades] = await Promise.all([
+      attempt(async () => { const ro = U.rosters.get(ou) || await getRoster(ou); U.rosters.set(ou, ro); return ro; }),
+      attempt(() => getFolders(ou)), attempt(() => getTopics(ou)),
+      attempt(() => getQuizzes(ou)), attempt(() => getGrades(ou))
+    ]);
+    r.sum = { roster, folders, topics, quizzes, grades };
+    r.sumState = 'done';
+  }
+
+  /* ---------- level 2: per-item submissions, posts, attempts, grades ---------- */
+  function newItem(tool, src, extra) {
+    return Object.assign({
+      tool, id: src.id, name: src.name,
+      start: toDate(src.start), due: toDate(src.due), end: toDate(src.end),
+      gradeItemId: src.gradeItemId || null,
+      submitted: null, evaluated: null, awaiting: null, oldestWait: null,
+      subs: [],       // { at, uid, who }  first submission / post per student
+      replies: [],    // discussions: instructor posts { at, who }
+      events: [],     // grade / feedback events { at, uid, uname, kind, grade, by }
+      evalUids: new Set(),   // students the tool itself marks evaluated
+      gvUids: null,          // students with a grade in the linked grade item
+      evalBase: null,        // a count when ids aren't available (Published dates on a page)
+      kinds: { instructor:0, staff:0, auto:0, system:0 },
+      turnDays: [], instrDays: [],
+      timingSource: '', note: '', error: ''
+    }, extra || {});
+  }
+
+  async function scanDetail(r) {
+    if (r.detState === 'load' || r.detState === 'done' || r.sumState !== 'done') return;
+    r.detState = 'load';
+    paintCourse(r);
+    const s = r.sum, ou = r.c.id;
+    const roster = isList(s.roster && s.roster.students) ? s.roster : { students:[], faculty:[] };
+    const stuIds = new Set(roster.students.map(x => x.id).filter(Boolean));
+    const facIds = new Set(roster.faculty.map(x => x.id).filter(Boolean));
+    const N = roster.students.length || null;
+    const isStu = uid => stuIds.size ? stuIds.has(String(uid)) : !facIds.has(String(uid));
+
+    const folders = isList(s.folders) ? s.folders : [];
+    const topics  = isList(s.topics)  ? s.topics  : [];
+    const quizzes = isList(s.quizzes) ? s.quizzes : [];
+    const grades  = isList(s.grades)  ? s.grades  : [];
+
+    const prog = r.detProg = { done:0, total: 1 + folders.length + topics.length + quizzes.length + grades.length };
+    let lastPaint = 0;
+    const step = () => { prog.done++; const now = Date.now(); if (now - lastPaint > 250) { lastPaint = now; paintCourse(r); } };
+
+    const names = new Map(roster.students.filter(x => x.id).map(x => [x.id, x.name]));
+    const det = { N, stuIds, facIds, names, unameToId:new Map(), idToUname:new Map(), facUnames:new Set(),
+                  items:{ dropbox:[], discussion:[], quiz:[], grades:[] }, gradeVals:new Map() };
+
+    // Usernames: the grade event log names people by username.
+    try {
+      const cl = await getList('/d2l/api/le/' + LE() + '/' + ou + '/classlist/');
+      for (const u of cl) {
+        const id = String(u.Identifier), un = lc(u.Username);
+        if (!un) continue;
+        det.unameToId.set(un, id); det.idToUname.set(id, un);
+        if (facIds.has(id)) det.facUnames.add(un);
+      }
+    } catch (e) { dbg('classlist api failed', ou, e.message); }
+    step();
+
+    const jobs = [];
+
+    // Dropbox
+    for (const f of folders) jobs.push(async () => {
+      const it = newItem('dropbox', f, { n: N || f.totalUsers || null, url: ORIGIN + '/d2l/lms/dropbox/admin/mark/folder_submissions_users.d2l?db=' + f.id + '&ou=' + ou });
+      try {
+        const ents = await getList('/d2l/api/le/' + LE() + '/' + ou + '/dropbox/folders/' + f.id + '/submissions/');
+        for (const e of ents) {
+          const ent = e.Entity || {}, uid = String(ent.EntityId);
+          if (stuIds.size && !/group/i.test(String(ent.EntityType || '')) && !stuIds.has(uid)) continue;   // withdrawn / not on the classlist
+          const dates = (e.Submissions || []).map(x => toDate(x.SubmissionDate)).filter(Boolean).sort((a, b) => a - b);
+          if (dates.length) it.subs.push({ at:dates[0], last:dates[dates.length - 1], uid, who:names.get(uid) || ent.DisplayName || '', n:dates.length });
+          if (e.Status === 3) it.evalUids.add(uid);
+        }
+        it.submitted = it.subs.length;
+      } catch (e) {
+        it.error = e.message;
+        it.submitted = f.withSub != null ? f.withSub : null;
+        it.evalBase = f.withFb != null ? f.withFb : null;
+      }
+      det.items.dropbox.push(it); step();
+    });
+
+    // Discussions
+    for (const t of topics) jobs.push(async () => {
+      const it = newItem('discussion', t, { n:N, forumId:t.forumId, forumName:t.forumName, scored:t.scored, order:t.order,
+        url: ORIGIN + '/d2l/le/' + ou + '/discussions/topics/' + t.id + '/View',
+        assessUrl: ORIGIN + '/d2l/lms/discussions/admin/assess_topic_user.d2l?ou=' + ou + '&topicId=' + t.id });
+      try {
+        const posts = (await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/' + t.forumId + '/topics/' + t.id + '/posts/')).filter(p => !p.IsDeleted);
+        const first = new Map(), threads = new Map();
+        for (const p of posts) {
+          const uid = String(p.PostingUserId), at = toDate(p.DatePosted);
+          if (!at) continue;
+          const tid = String(p.ThreadId);
+          if (p.ParentPostId == null) threads.set(tid, { at, uid, student: isStu(uid) && !facIds.has(uid), replyAt: null });
+          if (facIds.has(uid)) {
+            if (p.ParentPostId != null) it.replies.push({ at, who: p.PostingUserDisplayName || '', tid });
+          } else if (isStu(uid)) {
+            const f = first.get(uid);
+            if (!f || at < f.at) first.set(uid, { at, uid, who: names.get(uid) || p.PostingUserDisplayName || '' });
+          }
+        }
+        for (const rp of it.replies) {
+          const th = threads.get(rp.tid);
+          if (th && rp.at >= th.at && (!th.replyAt || rp.at < th.replyAt)) th.replyAt = rp.at;
+        }
+        const stuThreads = [...threads.values()].filter(x => x.student);
+        it.subs = [...first.values()];
+        it.submitted = first.size;
+        it.threads = stuThreads.length;
+        it.answered = stuThreads.filter(x => x.replyAt).length;
+        it.replyDays = median(stuThreads.filter(x => x.replyAt).map(x => (x.replyAt - x.at) / DAY));
+        it.posts = posts.length;
+      } catch (e) { it.error = e.message; }
+      det.items.discussion.push(it); step();
+    });
+
+    // Quizzes
+    for (const q of quizzes) jobs.push(async () => {
+      const it = newItem('quiz', q, { n:N, url: ORIGIN + '/d2l/lms/quizzing/admin/mark/quiz_mark_users.d2l?qi=' + q.id + '&ou=' + ou });
+      try {
+        const atts = await getList('/d2l/api/le/' + LE() + '/' + ou + '/quizzes/' + q.id + '/attempts/');
+        const users = new Map();
+        for (const a of atts) {
+          const uid = String(a.UserId);
+          if (!isStu(uid)) continue;
+          const at = toDate(a.Completed || a.CompletedDate || a.DateCompleted || a.Submitted || a.SubmittedDate || a.Started);
+          const u = users.get(uid) || { first:null, graded:false, n:0 };
+          u.n++;
+          if (at && (!u.first || at < u.first)) u.first = at;
+          if (at && (!u.last || at > u.last)) u.last = at;
+          if (a.IsGraded) u.graded = true;
+          users.set(uid, u);
+        }
+        for (const [uid, u] of users) { if (u.first) it.subs.push({ at:u.first, last:u.last || u.first, uid, who:names.get(uid) || '' }); if (u.graded) it.evalUids.add(uid); }
+        it.submitted = users.size;
+        it.attempts  = [...users.values()].reduce((t, u) => t + u.n, 0);
+      } catch (e) { it.error = e.message; }
+      det.items.quiz.push(it); step();
+    });
+
+    // Grade values
+    for (const g of grades) jobs.push(async () => {
+      const gv = { graded:0, entries:[] };
+      try {
+        const vals = await getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/' + g.id + '/values/');
+        for (const v of vals) {
+          const uid = String((v.User && (v.User.Identifier != null ? v.User.Identifier : v.User.Id)) || v.UserId || '');
+          if (uid && stuIds.size && !stuIds.has(uid)) continue;
+          const x = v.GradeValue || (v.PointsNumerator !== undefined ? v : null);
+          if (!x) continue;
+          const shown = String(x.DisplayedGrade || '').trim();
+          const graded = x.PointsNumerator != null || (shown && !/^-\s*\//.test(shown) && shown !== '-');
+          if (!graded) continue;
+          gv.graded++;
+          gv.entries.push({ uid, pts: x.PointsNumerator, at: toDate(x.LastModified) || toDate(x.ReleasedDate), by: x.LastModifiedBy != null ? String(x.LastModifiedBy) : null });
+        }
+      } catch (e) { gv.error = e.message; }
+      det.gradeVals.set(g.id, gv); step();
+    });
+
+    await pool(jobs, fn => fn());
+
+    linkGrades(r, det, grades);
+
+    // Scored discussion topics with no grade item: read the Assess Topic page.
+    const unlinked = det.items.discussion.filter(it => it.scored && !it.gradeItemId);
+    await pool(unlinked, async it => {
+      try {
+        const evs = await readAllPages('/d2l/lms/discussions/admin/assess_topic_user.d2l?ou=' + ou + '&topicId=' + it.id, parsePublished);
+        if (evs) { it.evalBase = evs.length; it.events = evs.map(e => ({ at:e.at, kind:'instructor' })); it.timingSource = 'page'; }
+      } catch (e) { dbg('assess page failed', e.message); }
+    });
+
+    for (const k of Object.keys(det.items)) {
+      det.items[k].sort((a, b) => ((a.due ? +a.due : Infinity) - (b.due ? +b.due : Infinity)) || ((a.end ? +a.end : Infinity) - (b.end ? +b.end : Infinity)) || byName(a, b));
+      det.items[k].forEach(it => { recount(it); computeTurn(it, det); });
+    }
+    r.det = det;
+    r.detState = 'done';
+    paintCourse(r);
+    paintTiles();
+  }
+
+  /* Ties each grade item to the Dropbox folder / quiz / topic it grades, and
+     builds the Grades tool's items. */
+  function linkGrades(r, det, grades) {
+    const ou = r.c.id;
+    const byId = new Map(grades.map(g => [g.id, g]));
+    const linked = new Map();            // grade id -> tool item
+    const claim = (it, gid) => { if (gid && byId.has(gid) && !linked.has(gid)) { linked.set(gid, it); it.gradeItemId = gid; return true; } return false; };
+
+    const all = [...det.items.dropbox, ...det.items.quiz, ...det.items.discussion];
+    all.forEach(it => { if (it.gradeItemId && !claim(it, it.gradeItemId)) it.gradeItemId = null; });
+    // AssociatedTool (ToolItemId) — how a discussion topic usually links
+    for (const it of all) {
+      if (it.gradeItemId) continue;
+      const hits = grades.filter(g => g.tool && String(g.tool.ToolItemId) === it.id && !linked.has(g.id));
+      const pick = hits.find(g => lc(g.name) === lc(it.name)) || (hits.length === 1 ? hits[0] : null);
+      if (pick) claim(it, pick.id);
+    }
+    // Same name, last resort (scored topics only, plus graded dropbox/quiz)
+    for (const it of all) {
+      if (it.gradeItemId || (it.tool === 'discussion' && !it.scored)) continue;
+      const hit = grades.find(g => !linked.has(g.id) && lc(g.name) === lc(it.name));
+      if (hit) claim(it, hit.id);
+    }
+
+    // Seed every tool item's events from grade values (latest change per student)
+    for (const it of all) {
+      const gv = it.gradeItemId && det.gradeVals.get(it.gradeItemId);
+      if (!gv) continue;
+      it.gvUids = new Set(gv.entries.map(e => e.uid).filter(Boolean));
+      if (it.tool === 'discussion') it.evalBase = gv.graded;
+      if (!it.events.length) { it.events = gvEvents(gv, it, det); it.timingSource = 'grades'; }
+    }
+
+    for (const g of grades) {
+      const src = linked.get(g.id) || null;
+      const gv = det.gradeVals.get(g.id) || { graded:0, entries:[] };
+      const it = newItem('grades', { id:g.id, name:g.name, start:src && src.start, due:src && src.due, end:src && src.end, gradeItemId:g.id }, {
+        n: det.N, source: src ? src.tool : 'manual', sourceItem: src, max: g.max,
+        url: ORIGIN + '/d2l/lms/grades/admin/enter/grade_item_edit.d2l?objectId=' + g.id + '&ou=' + ou
+      });
+      it.submitted = src ? src.submitted : null;
+      it.subs = src ? src.subs : [];
+      it.gvUids = new Set(gv.entries.map(e => e.uid).filter(Boolean));
+      it.evalBase = gv.graded;
+      it.events = gvEvents(gv, it, det);
+      it.timingSource = 'grades';
+      if (gv.error) it.error = gv.error;
+      det.items.grades.push(it);
+    }
+  }
+  function gvEvents(gv, it, det) {
+    const autoTool = it.tool === 'quiz' || (it.sourceItem && it.sourceItem.tool === 'quiz');
+    const subU = new Set(it.subs.map(x => x.uid));
+    const ref = it.due || it.end;
+    return gv.entries.filter(e => e.at).map(e => {
+      let kind;
+      const zeroNoSub = Number(e.pts) === 0 && !subU.has(e.uid);
+      if (e.by && e.by === e.uid) kind = 'auto';
+      else if (e.by && det.facIds.has(e.by)) kind = 'instructor';
+      else if (e.by && det.stuIds.has(e.by)) kind = 'auto';
+      else if (zeroNoSub && (e.by || (ref && Math.abs(e.at - ref) < 2 * 3600000))) kind = 'system';   // Brightspace's own zero at the due date
+      else if (e.by) kind = 'staff';
+      else kind = autoTool ? 'auto' : 'instructor';
+      return { at:e.at, uid:e.uid, kind, grade: e.pts != null ? String(e.pts) : '' };
+    });
+  }
+
+  /* Evaluated = anyone the tool marks evaluated, anyone with a grade in the
+     linked grade item, or anyone with a grade event — whether the instructor,
+     an automatic quiz grade or a system zero did it. Awaiting = submitted and
+     none of those. */
+  function recount(it) {
+    const ev = new Set(it.evalUids);
+    if (it.gvUids) it.gvUids.forEach(u => ev.add(u));
+    it.events.forEach(e => { if (e.uid) ev.add(e.uid); });
+    it.evaluated = Math.max(ev.size, it.evalBase || 0);
+    if (it.tool === 'discussion' && !it.scored && !it.gvUids && !ev.size && it.evalBase == null) it.evaluated = null;   // ungraded topic
+    if (it.tool === 'dropbox' || it.tool === 'quiz') {
+      if (it.error && !it.subs.length) { it.awaiting = null; it.oldestWait = null; return; }
+      const waiting = it.subs.filter(x => !ev.has(x.uid));
+      it.waitingList = waiting.map(x => ({ name: x.who || 'Student ' + x.uid, at: x.last || x.at })).sort((a, b) => a.at - b.at);
+      it.awaiting = Math.max(0, it.evalBase && !ev.size ? (it.submitted || 0) - it.evalBase : waiting.length);
+      it.oldestWait = waiting.map(x => x.last || x.at).sort((a, b) => a - b)[0] || null;
+    }
+  }
+
+  /* Feedback time per student = first grade event (any kind) − (due date, or the
+     student's own submission when that is later). Instructor-only times are kept
+     apart so the course summary measures the instructor. */
+  function computeTurn(it) {
+    const ref0 = it.due || it.end;
+    const firstSub = new Map(it.subs.map(x => [x.uid, x.at]));
+    const per = new Map(), perI = new Map();
+    let anon = 0;
+    for (const e of it.events) {
+      const sub = e.uid ? firstSub.get(e.uid) : null;
+      let ref = ref0;
+      if (sub && (!ref || sub > ref)) ref = sub;
+      e.days = ref ? Math.max(0, (e.at - ref) / DAY) : null;
+      const k = e.uid || ('#' + anon++);
+      const p = per.get(k); if (!p || e.at < p.at) per.set(k, e);
+      if (e.kind === 'instructor' || e.kind === 'staff') { const q = perI.get(k); if (!q || e.at < q.at) perI.set(k, e); }
+    }
+    const firsts = [...per.values()];
+    it.turnDays  = firsts.map(e => e.days).filter(d => d != null);
+    it.turn      = median(it.turnDays);
+    it.instrDays = [...perI.values()].map(e => e.days).filter(d => d != null);
+    it.instrTurn = median(it.instrDays);
+    it.kinds = { instructor:0, staff:0, auto:0, system:0 };
+    firsts.forEach(e => { it.kinds[e.kind] = (it.kinds[e.kind] || 0) + 1; });
+    const human = it.events.filter(e => e.kind === 'instructor' || e.kind === 'staff');
+    it.fbCount = firsts.length;
+    it.firstFb = firsts.length ? new Date(Math.min(...firsts.map(e => +e.at))) : null;
+    it.lastFb  = human.length ? new Date(Math.max(...human.map(e => +e.at))) : null;
+    it.updates = it.events.length - firsts.length;
+  }
+  const humanCount = k => (k.instructor || 0) + (k.staff || 0);
+  function kindText(k) {
+    return [humanCount(k) ? humanCount(k) + ' by the instructor' : '',
+            k.auto ? k.auto + ' automatic' : '',
+            k.system ? k.system + ' system zero' + (k.system === 1 ? '' : 's') : ''].filter(Boolean).join(', ');
+  }
+  function sumKinds(items) {
+    const k = { instructor:0, staff:0, auto:0, system:0 };
+    items.forEach(it => Object.keys(k).forEach(x => { k[x] += it.kinds[x] || 0; }));
+    return k;
+  }
+
+  /* ---------- level 3: grade event logs (or learner pages) for the timeline ---------- */
+  async function loadTiming(r, tool) {
+    if (r.timing[tool] === 'load' || r.timing[tool] === 'done' || !r.det) return;
+    r.timing[tool] = 'load';
+    const det = r.det, ou = r.c.id;
+    const items = det.items[tool];
+    const prog = r.timingProg[tool] = { done:0, total:items.length };
+    paintCourse(r);
+
+    await pool(items, async it => {
+      try {
+        if (it.gradeItemId) {
+          let log = r.evlogs.get(it.gradeItemId);
+          if (!log) {
+            const rows = await readAllPages('/d2l/lms/grades/admin/enter/eventlog_dialog.d2l?ou=' + ou + '&objectId=' + it.gradeItemId + '&sid=0', parseEventLog);
+            log = rows || [];
+            r.evlogs.set(it.gradeItemId, log);
+          }
+          if (log.length) {
+            it.events = log.map(x => {
+              const by = lc(x.by), un = lc(x.user);
+              const kind = (by && by === un) ? 'auto' : SYS_USERS.has(by) ? 'system' : det.facUnames.has(by) ? 'instructor' : 'staff';
+              return { at:x.at, uid: det.unameToId.get(un) || null, uname:x.user, by:x.by, grade:x.grade, kind };
+            }).filter(e => e.at && (!det.unameToId.size || (e.uid && (!det.stuIds.size || det.stuIds.has(e.uid)))));   // withdrawn students left out
+            it.timingSource = 'eventlog';
+          }
+          recount(it);
+        } else if (tool === 'dropbox') {
+          const evs = await readAllPages('/d2l/lms/dropbox/admin/mark/folder_submissions_users.d2l?db=' + it.id + '&ou=' + ou, parsePublished);
+          if (evs && evs.length) { it.events = evs.map(e => ({ at:e.at, kind:'instructor' })); it.evalBase = Math.max(it.evalBase || 0, evs.length); it.timingSource = 'page'; recount(it); }
+        }
+      } catch (e) { it.note = 'Timing unavailable: ' + e.message; }
+      computeTurn(it);
+      prog.done++;
+    });
+
+    r.timing[tool] = 'done';
+    paintCourse(r);
+  }
+
+  /* ================= HTML PAGES (classlist, event logs, learners) ================= */
+  /* Finds the table whose header row has every column in `want` (short labels
+     only — Brightspace's search panels have one long concatenated "header"). */
+  function findTable(doc, want) {
+    let best = null;
+    for (const tbl of [...doc.querySelectorAll('table')]) {
+      let heads = [...tbl.querySelectorAll('thead th')];
+      if (!heads.length) { const r0 = tbl.querySelector('tr'); if (r0) heads = [...r0.children]; }
+      const idx = {};
+      heads.forEach((h, i) => {
+        const t = cellText(h);
+        if (!t || t.length > 40) return;
+        for (const k of Object.keys(want)) if (idx[k] == null && want[k].test(t)) idx[k] = i;
+      });
+      if (Object.keys(want).some(k => idx[k] == null)) continue;
+      const tb = tbl.querySelector('tbody');
+      const rows = (tb ? [...tb.querySelectorAll(':scope > tr')] : [...tbl.querySelectorAll('tr')].slice(1))
+        .filter(tr => !tr.querySelector('th') || tr.querySelector('td'));
+      if (!best || rows.length > best.rows.length) best = { idx, rows };
+    }
+    return best;
+  }
+
+  function parseClasslistRoles(doc) {
+    const g = findTable(doc, { role:/\brole\b/i, name:/^(?!.*user\s*name)(?!.*first)(?!.*last\s*name).*\bname\b/i });
+    if (!g) return [];
+    return g.rows.map(tr => {
+      const c = [...tr.children];
+      if (c.length <= Math.max(g.idx.role, g.idx.name)) return null;
+      const links = [...c[g.idx.name].querySelectorAll('a')].map(a => cellText(a)).filter(t => /[A-Za-z]/.test(t));
+      const name = (links.find(t => /,/.test(t)) || links[0] || cellText(c[g.idx.name])).replace(/\s*\([^)]*\)\s*$/, '');
+      return { name, role: cellText(c[g.idx.role]) };
+    }).filter(Boolean);
+  }
+
+  function parseEventLog(doc) {
+    const g = findTable(doc, { by:/modified\s*by/i, at:/last\s*modified/i, user:/^user/i });
+    if (!g) return [];
+    const gi = (() => {
+      const hs = [...(g.rows[0] ? g.rows[0].parentNode.parentNode.querySelectorAll('th') : [])];
+      return hs.findIndex(h => /^grade$/i.test(cellText(h)));
+    })();
+    const out = [];
+    for (const tr of g.rows) {
+      const c = [...tr.children];
+      if (c.length <= Math.max(g.idx.by, g.idx.at, g.idx.user)) continue;
+      const at = parseDate(cellText(c[g.idx.at]));
+      if (!at) continue;
+      out.push({ by: cellText(c[g.idx.by]), at, user: cellText(c[g.idx.user]), grade: gi >= 0 && c[gi] ? cellText(c[gi]) : '' });
+    }
+    return out;
+  }
+
+  /* "Published Sep 21, 2026 7:35 AM" (Dropbox tooltip) or "Published: Aug 25, 2026
+     11:19 AM" (Assess Topic / quiz grading). Visible text first; title attributes
+     only if the text has none, so a date is never counted twice. */
+  function parsePublished(doc) {
+    const re = new RegExp('Published:?\\s*(?:on\\s*)?' + U_DATE_SRC, 'gi');
+    const grab = txt => { const out = []; let m; re.lastIndex = 0; while ((m = re.exec(txt))) { const d = dateFromMatch(m, 1); if (d) out.push({ at:d }); } return out; };
+    let found = grab((doc.body || doc.documentElement).textContent.replace(/\s+/g, ' '));
+    if (!found.length) {
+      found = [];
+      for (const el of [...doc.querySelectorAll('[title],[aria-label],[text]')]) {
+        found.push(...grab([el.getAttribute('title'), el.getAttribute('aria-label'), el.getAttribute('text')].filter(Boolean).join(' ')));
+      }
+    }
+    return found;
+  }
+
+  /* The enabled Next-Page control element, if any. */
+  function findNextButton(doc) {
+    for (const el of [...doc.querySelectorAll('[onclick],d2l-button-icon,button,a')]) {
+      const label = (el.getAttribute('text') || el.getAttribute('title') || el.getAttribute('aria-label') || '');
+      if (!/next\s*page/i.test(label)) continue;
+      if (el.hasAttribute('disabled') || /disabled/i.test(el.className || '')) return null;
+      return el;
+    }
+    return null;
+  }
+
+  /* Reads a Brightspace grid page. One GET for single-page grids; multi-page
+     grids page through a form postback only Brightspace's own script can make,
+     so those are walked in a hidden same-origin iframe by clicking its real
+     Next Page control. Serialized through the page's iframe gate. */
+  async function readAllPages(path, parse) {
+    const html = await getHTML(path, { ok404:null });
+    if (html == null) return null;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const first = parse(doc);
+    if (state.demo || !findNextButton(doc)) return first;
+    const walked = await withIframe(() => pageViaIframe(path, parse));
+    return walked && walked.length >= first.length ? walked : first;
+  }
+  async function waitAnyTable(iframe, ms) {
+    const t0 = Date.now();
+    for (;;) {
+      let d = null;
+      try { d = iframe.contentDocument; } catch (e) { return null; }
+      if (d && d.readyState === 'complete' && d.querySelector('table')) return d;
+      if (Date.now() - t0 > ms) return d && d.querySelector('table') ? d : null;
+      await sleep(150);
+    }
+  }
+  async function pageViaIframe(path, parse) {
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.cssText = 'position:fixed;left:-99999px;top:0;width:1280px;height:900px;border:0;visibility:hidden;';
+    const all = [];
+    document.body.appendChild(iframe);
+    try {
+      const loaded = waitLoad(iframe, 25000);
+      iframe.src = ORIGIN + path;
+      await loaded;
+      let doc = await waitAnyTable(iframe, 8000);
+      if (!doc) return null;
+      let page = parse(doc); all.push(...page);
+      let sig = JSON.stringify([page.length, page[0], page[page.length - 1]]);
+      for (let i = 0; i < CONFIG.maxClasslistPages; i++) {
+        const btn = findNextButton(doc);
+        if (!btn) break;
+        const nav = waitLoad(iframe, 25000);
+        try { btn.click(); } catch (e) { break; }
+        await nav;
+        doc = await waitAnyTable(iframe, 8000);
+        if (!doc) break;
+        page = parse(doc);
+        const nsig = JSON.stringify([page.length, page[0], page[page.length - 1]]);
+        if (nsig === sig) break;
+        sig = nsig; all.push(...page);
+      }
+      return all;
+    } catch (e) { dbg('iframe paging failed', e.message); return all.length ? all : null; }
+    finally { try { iframe.src = 'about:blank'; } catch (e) {} try { iframe.remove(); } catch (e) {} }
+  }
+
+  /* ================================ RENDERING ================================ */
+  const resHost = () => $u('.js-res');
+  const coursesHost = () => $u('.js-courses');
+
+  function renderShell(host) {
+    host.innerHTML =
+      '<div class="utiles js-tiles"></div>' +
+      '<div class="toolbar">' +
+        '<div class="tabs"></div>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+          '<input class="search js-search" type="search" placeholder="Search course, code, term, or instructor…" value="' + esc(U.search) + '">' +
+          '<button type="button" class="btn ghost sm js-all" title="Reads submissions, posts, attempts and grades for every course listed, so the export has everything">Load all details</button>' +
+          '<button type="button" class="btn ghost sm js-collapse">Collapse all</button>' +
+          '<button type="button" class="btn ghost sm js-csv">Download CSV</button>' +
+          '<button type="button" class="btn ghost sm js-xlsx">Download Excel</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="uclist-wrap"><div class="uclist">' +
+        '<div class="ugrid uchead">' +
+          '<div></div><div>Course</div><div>Instructor</div>' +
+          '<div class="r">Dropbox</div><div class="r">Discussions</div><div class="r">Quizzes</div>' +
+          '<div class="r">Grade items</div>' +
+          '<div class="r" title="Median time from the due date (or the student\'s submission, if later) to the instructor\'s grade or feedback">Feedback time</div>' +
+        '</div>' +
+        '<div class="js-courses"></div>' +
+        '<div class="uempty js-nomatch" hidden>Nothing matches that filter.</div>' +
+      '</div></div>';
+
+    coursesHost().innerHTML = U.shown.map(r =>
+      '<div class="ucourse" data-id="' + esc(r.c.id) + '"></div>').join('');
+    U.shown.forEach(paintCourse);
+    applySearch();
+    paintTiles();
+    wire(host);
+  }
+
+  function wire(host) {
+    host.querySelector('.js-search').oninput = e => { U.search = e.target.value; applySearch(); };
+    host.querySelector('.js-all').onclick = () => U.loadAllDetails();
+    host.querySelector('.js-collapse').onclick = () => U.shown.forEach(r => { if (r.open) { r.open = false; paintCourse(r); } });
+    host.querySelector('.js-csv').onclick  = exportUsageCSV;
+    host.querySelector('.js-xlsx').onclick = exportUsageXLSX;
+
+    const toggle = el => {
+      const node = el.closest('.ucourse'); if (!node) return;
+      const r = U.reports.get(node.dataset.id); if (!r) return;
+      if (el.dataset.act === 'course') {
+        r.open = !r.open;
+        paintCourse(r);
+        if (r.open && r.sumState === 'done') scanDetail(r);
+        const h = node.querySelector('.ucrow'); if (h) h.focus({ preventScroll:true });
+      } else if (el.dataset.act === 'tool') {
+        const t = el.dataset.utool;
+        r.toolOpen[t] = !r.toolOpen[t];
+        paintCourse(r);
+        if (r.toolOpen[t]) loadTiming(r, t);
+        const h = node.querySelector('.utrow[data-utool="' + t + '"]'); if (h) h.focus({ preventScroll:true });
+      }
+    };
+    const list = coursesHost();
+    list.addEventListener('click', e => {
+      if (e.target.closest('a')) return;
+      const el = e.target.closest('[data-act]'); if (el) toggle(el);
+    });
+    list.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const el = e.target.closest('[data-act]');
+      if (el && e.target === el) { e.preventDefault(); toggle(el); }
+    });
+  }
+
+  function applySearch() {
+    const host = coursesHost();
+    if (!host) return;
+    const q = U.search.trim().toLowerCase();
+    let shown = 0;
+    for (const r of U.shown) {
+      const node = host.querySelector('.ucourse[data-id="' + cssId(r.c.id) + '"]');
+      if (!node) continue;
+      const fac = r.sum && r.sum.roster && isList(r.sum.roster.faculty) ? r.sum.roster.faculty.map(f => f.name).join(' ') : '';
+      const hit = !q || (r.c.name + ' ' + r.c.code + ' ' + r.c.termName + ' ' + r.c.deptName + ' ' + fac).toLowerCase().includes(q);
+      node.hidden = !hit;
+      if (hit) shown++;
+    }
+    const empty = $u('.js-nomatch');
+    if (empty) empty.hidden = shown > 0;
+  }
+
+  function paintTiles() {
+    const host = $u('.js-tiles');
+    if (!host) return;
+    let fac = new Set(), counts = { dropbox:0, discussion:0, quiz:0, grades:0 }, turns = [];
+    for (const r of U.shown) {
+      if (r.sumState !== 'done') continue;
+      const s = r.sum;
+      if (s.roster && isList(s.roster.faculty)) s.roster.faculty.forEach(f => fac.add(f.id || f.name));
+      if (isList(s.folders)) counts.dropbox += s.folders.length;
+      if (isList(s.topics))  counts.discussion += s.topics.length;
+      if (isList(s.quizzes)) counts.quiz += s.quizzes.length;
+      if (isList(s.grades))  counts.grades += s.grades.length;
+      if (r.det) turns.push(...courseTurnDays(r));
+    }
+    const med = median(turns);
+    const t = (n, k, ico) => '<div class="utile"><span class="n">' + (ico ? ICONS[ico] : '') + n + '</span><span class="k">' + k + '</span></div>';
+    host.innerHTML =
+      t(fmt(U.shown.length), 'Courses', 'course') +
+      t(fmt(fac.size), 'Instructors', 'people') +
+      t(fmt(counts.dropbox), 'Dropbox folders', 'dropbox') +
+      t(fmt(counts.discussion), 'Discussion topics', 'discussion') +
+      t(fmt(counts.quiz), 'Quizzes', 'quiz') +
+      t(fmt(counts.grades), 'Grade items', 'grades') +
+      '<div class="utile"><span class="n">' +
+        (med == null ? '<span class="ufaint" style="font-size:13px">Open a course</span>'
+                     : '<span class="badge ' + turnKey(med) + '">' + shortDays(med) + '</span>') +
+      '</span><span class="k">Median feedback time</span></div>';
+  }
+
+  function courseTurnDays(r) {
+    if (!r.det) return [];
+    const out = [];
+    for (const k of ['dropbox', 'discussion', 'quiz']) r.det.items[k].forEach(it => out.push(...it.instrDays));
+    r.det.items.grades.filter(it => it.source === 'manual').forEach(it => out.push(...it.instrDays));
+    return out;
+  }
+  function toolTurnDays(r, tool) { const out = []; r.det.items[tool].forEach(it => out.push(...it.turnDays)); return out; }
+
+  function countCell(r, key) {
+    if (r.sumState === 'done') {
+      const x = r.sum[key];
+      if (x && x.error) return '<span class="uerr" title="' + esc(x.error) + '">!</span>';
+      const n = x.length;
+      return '<span class="ucnum' + (n ? '' : ' zero') + '">' + n + '</span>';
+    }
+    if (r.sumState === 'load' || U.running) return '<span class="uskel"></span>';
+    return '<span class="ufaint">—</span>';
+  }
+
+  function badge(d, extraTitle) {
+    if (d == null) return '<span class="badge none" title="No instructor feedback found yet">—</span>';
+    const k = turnKey(d);
+    return '<span class="badge ' + k + '" title="' + esc(turnLabel(k) + ' — median ' + fmtDays(d) + (extraTitle ? '. ' + extraTitle : '')) + '">' + shortDays(d) + '</span>';
+  }
+
+  /* An item's (or tool's) feedback badge: blue "Auto" when every grade came from
+     an automatic quiz grade or a system zero, so it never reads as ungraded. */
+  function itemBadge(it) {
+    const ref = it.due || it.end;
+    const past = ref && ref < Date.now();
+    if (it.turn == null) {
+      if (past && (it.submitted || 0) > 0 && !(it.evaluated > 0)) return '<span class="badge red" title="Past due with submissions and nothing evaluated">None</span>';
+      if (it.evaluated > 0) return '<span class="badge blue" title="Evaluated — no date to measure from">✓</span>';
+      return badge(null);
+    }
+    if (past && it.awaiting > 0 && !humanCount(it.kinds)) return '<span class="badge red" title="' + esc(it.awaiting + ' submission' + (it.awaiting === 1 ? '' : 's') + ' waiting and nothing graded by the instructor (' + kindText(it.kinds) + ')') + '">None</span>';
+    const extra = kindText(it.kinds) +
+      (it.instrTurn != null && humanCount(it.kinds) && it.instrTurn !== it.turn ? '. Instructor-graded only: ' + fmtDays(it.instrTurn) : '') +
+      (it.updates > 0 ? '. ' + it.updates + ' later grade update' + (it.updates === 1 ? '' : 's') : '');
+    if (!humanCount(it.kinds)) return '<span class="badge blue" title="' + esc('Graded automatically — median ' + fmtDays(it.turn) + ' (' + kindText(it.kinds) + ')') + '">Auto</span>';
+    return badge(it.turn, extra);
+  }
+  function toolBadge(r, key) {
+    const items = r.det.items[key];
+    const k = sumKinds(items), d = median(toolTurnDays(r, key));
+    if (d == null) return items.some(it => it.evaluated > 0) ? '<span class="badge blue" title="Evaluated — no date to measure from">✓</span>' : badge(null);
+    if (!humanCount(k)) return '<span class="badge blue" title="' + esc('Graded automatically — median ' + fmtDays(d) + ' (' + kindText(k) + ')') + '">Auto</span>';
+    return badge(d, kindText(k));
+  }
+  function courseBadge(r) {
+    const d = median(courseTurnDays(r));
+    if (d != null) return badge(d, 'Instructor grading only — automatic quiz grades and system zeros are left out');
+    const all = [];
+    ['dropbox', 'discussion', 'quiz'].forEach(k => r.det.items[k].forEach(it => all.push(...it.turnDays)));
+    return all.length ? '<span class="badge blue" title="Only automatic grades and system zeros so far">Auto</span>' : badge(null);
+  }
+
+  function paintCourse(r) {
+    const host = coursesHost();
+    if (!host) return;
+    const node = host.querySelector('.ucourse[data-id="' + cssId(r.c.id) + '"]');
+    if (!node) return;
+    const c = r.c;
+    node.classList.toggle('open', r.open);
+
+    let instr;
+    if (r.sumState !== 'done') instr = (r.sumState === 'load' || U.running) ? '<span class="uskel w"></span>' : '<span class="ufaint">Waiting</span>';
+    else if (r.sum.roster && r.sum.roster.error) instr = '<span class="uerr" title="' + esc(r.sum.roster.error) + '">!</span>';
+    else instr = r.sum.roster.faculty.length
+      ? '<div class="uinstr" title="' + esc(r.sum.roster.faculty.map(f => f.name).join(', ')) + '">' + r.sum.roster.faculty.map(f => esc(f.name)).join('<br>') + '</div>'
+      : '<span class="never">No faculty enrolled</span>';
+
+    let fb;
+    if (r.detState === 'done') fb = courseBadge(r);
+    else if (r.detState === 'load') {
+      const p = r.detProg, pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+      fb = '<div class="umini"><span>' + pct + '%</span><div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+    } else fb = '<span class="ufaint">Open to load</span>';
+
+    const head =
+      '<div class="ugrid ucrow" role="button" tabindex="0" aria-expanded="' + r.open + '" data-act="course">' +
+        '<div>' + CARET + '</div>' +
+        '<div><div class="cname"><a href="' + esc(ORIGIN + '/d2l/home/' + c.id) + '" target="_blank" rel="noopener">' + esc(c.name) + '</a></div>' +
+          '<div class="ccode" title="' + esc(c.code + ' · ' + c.termName + ' · ' + c.deptName) + '">' + esc(c.code || '—') + ' · ' + esc(c.termName) + '</div></div>' +
+        '<div>' + instr + '</div>' +
+        '<div class="r">' + countCell(r, 'folders') + '</div>' +
+        '<div class="r">' + countCell(r, 'topics') + '</div>' +
+        '<div class="r">' + countCell(r, 'quizzes') + '</div>' +
+        '<div class="r">' + countCell(r, 'grades') + '</div>' +
+        '<div class="r">' + fb + '</div>' +
+      '</div>';
+
+    node.innerHTML = head + (r.open ? '<div class="ucbody">' + courseBody(r) + '</div>' : '');
+    if (r.open) drawTimelines(r, node);
+  }
+
+  function courseBody(r) {
+    if (r.sumState !== 'done') return '<div class="uloadbox">Waiting for this course\'s tool lists…</div>';
+    if (r.detState !== 'done') {
+      const p = r.detProg, pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+      return '<div class="uloadbox">Reading submissions, posts, attempts and grades… <b>' + p.done + '</b> / ' + p.total +
+        '<div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+    }
+    const d = r.det, I = d.items;
+    const awaitN = I.dropbox.reduce((t, it) => t + (it.awaiting || 0), 0) + I.quiz.reduce((t, it) => t + (it.awaiting || 0), 0);
+    const oldest = I.dropbox.map(it => it.oldestWait).filter(Boolean).sort((a, b) => a - b)[0];
+    const thr = I.discussion.reduce((t, it) => t + (it.threads || 0), 0);
+    const ans = I.discussion.reduce((t, it) => t + (it.answered || 0), 0);
+    const reps = I.discussion.reduce((t, it) => t + it.replies.length, 0);
+    const lastFb = [...I.dropbox, ...I.discussion, ...I.quiz, ...I.grades].map(it => it.lastFb).filter(Boolean).sort((a, b) => b - a)[0];
+    const lastAct = [lastFb, ...I.discussion.flatMap(it => it.replies.map(x => x.at))].filter(Boolean).sort((a, b) => b - a)[0];
+    const stat = (v, l, t) => '<div class="ustat"' + (t ? ' title="' + esc(t) + '"' : '') + '><div class="v">' + v + '</div><div class="l">' + l + '</div></div>';
+
+    let html = '<div class="ustats">' +
+      stat(d.N == null ? '—' : d.N, 'Students') +
+      awaitStat(r, awaitN, oldest) +
+      stat(thr ? ans + ' / ' + thr : '—', 'Student threads answered', 'Discussion threads started by a student that the instructor replied in') +
+      stat(reps, 'Instructor discussion replies') +
+      stat(courseBadge(r), 'Instructor feedback time', 'Median days from due date to the instructor\'s grade or feedback. Open a tool for the full grade history') +
+      stat(lastAct ? fmtD(lastAct) : '—', 'Last instructor activity', 'Latest grade, feedback or discussion reply found') +
+      '</div>';
+
+    html += '<div class="utools"><div class="utgrid uthead"><div></div><div>Tool</div><div class="r">Items</div>' +
+      '<div class="r">With submissions</div><div class="r">Evaluated</div><div class="r">Feedback time</div></div>';
+    for (const T of FOUR) {
+      const items = I[T.key];
+      const open = !!r.toolOpen[T.key];
+      const withSub = items.filter(it => (it.submitted || 0) > 0 || (T.key === 'grades' && it.source === 'manual' && it.evaluated > 0)).length;
+      const evald = items.filter(it => (it.evaluated || 0) > 0).length;
+      const err = r.sum[SUMKEY[T.key]];
+      const frac = (a, b) => '<span class="ufrac"><b>' + a + '</b> <span>of ' + b + '</span></span>';
+      html += '<div class="utool' + (open ? ' open' : '') + '">' +
+        '<div class="utgrid utrow" role="button" tabindex="0" aria-expanded="' + open + '" data-act="tool" data-utool="' + T.key + '">' +
+          '<div>' + CARET + '</div>' +
+          '<div class="utname"><span class="ico">' + ICONS[T.icon] + '</span>' + T.name +
+            (err && err.error ? ' <span class="uerr" title="' + esc(err.error) + '">!</span>' : '') + '</div>' +
+          '<div class="r"><span class="ucnum' + (items.length ? '' : ' zero') + '">' + items.length + '</span></div>' +
+          '<div class="r">' + (items.length ? frac(withSub, items.length) : '<span class="ufaint">—</span>') + '</div>' +
+          '<div class="r">' + (items.length ? frac(evald, items.length) : '<span class="ufaint">—</span>') + '</div>' +
+          '<div class="r">' + (items.length ? toolBadge(r, T.key) : '<span class="ufaint">—</span>') + '</div>' +
+        '</div>' +
+        (open ? '<div class="utbody">' + toolBody(r, T) + '</div>' : '') +
+      '</div>';
+    }
+    return html + '</div>';
+  }
+
+  function awaitStat(r, n, oldest) {
+    const items = [...r.det.items.dropbox, ...r.det.items.quiz].filter(it => it.awaiting > 0);
+    let tip = '';
+    if (items.length) {
+      const MAX = 40; let shown = 0;
+      tip = '<b>Waiting to be evaluated — ' + n + '</b>';
+      for (const it of items) {
+        tip += '<br><br><b>' + esc(it.name) + '</b> <span class=d>(' + it.awaiting + ')</span>';
+        for (const w of (it.waitingList || [])) { if (shown++ >= MAX) break; tip += '<br>' + esc(w.name) + ' <span class=d>· ' + fmtD(w.at) + '</span>'; }
+        if (shown >= MAX) { tip += '<br><span class=d>…open the tool for the full list</span>'; break; }
+      }
+    }
+    return '<div class="ustat"><div class="v">' +
+      (tip ? '<span class="uhas-tip" tabindex="0" data-utip="' + esc(tip) + '">' + n + '</span>' : n) +
+      (oldest ? ' <span class="ufaint">oldest ' + fmtDays((Date.now() - oldest) / DAY) + '</span>' : '') +
+      '</div><div class="l">Awaiting evaluation</div></div>';
+  }
+
+  function cntCell(n, of, cls) {
+    if (n == null) return '<span class="ufaint">—</span>';
+    const pct = of ? Math.min(100, Math.round(n / of * 100)) : 0;
+    return '<div class="ucnt ' + (cls || '') + '"><span><b>' + n + '</b>' + (of ? ' <span class="ufaint">/ ' + of + '</span>' : '') + '</span>' +
+      (of ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>';
+  }
+
+  /* Hover list of the students still waiting on this item, oldest first. */
+  function waitTip(it) {
+    const list = it.waitingList || [];
+    if (!list.length) return '';
+    const MAX = 30, now = Date.now();
+    const rows = list.slice(0, MAX).map(w =>
+      '<span>' + esc(w.name) + '</span><span class=d>' + (it.tool === 'quiz' ? 'took it ' : 'submitted ') + fmtD(w.at) + ' · ' + fmtDays((now - w.at) / DAY) + ' ago</span>').join('');
+    return '<b>' + esc(it.name) + '</b><br>Waiting to be evaluated — ' + list.length + ' student' + (list.length === 1 ? '' : 's') +
+      '<div class=wl>' + rows + '</div>' + (list.length > MAX ? '<span class=d>+' + (list.length - MAX) + ' more</span>' : '');
+  }
+  const tipAttr = html => html ? ' class="uxtra uhas-tip" tabindex="0" data-utip="' + esc(html) + '"' : ' class="uxtra"';
+
+  function extraCell(it) {
+    switch (it.tool) {
+      case 'dropbox':
+        if (it.awaiting == null) return '<span class="ufaint">—</span>';
+        if (!it.awaiting) return '<span class="uxtra">None</span>';
+        return '<span' + tipAttr(waitTip(it)) + '><b>' + it.awaiting + '</b>' + (it.oldestWait ? ' · oldest ' + fmtDays((Date.now() - it.oldestWait) / DAY) : '') + '</span>';
+      case 'discussion':
+        if (it.threads == null) return '<span class="ufaint">—</span>';
+        return '<span class="uxtra" title="' + esc(it.replies.length + ' instructor replies; ' + it.answered + ' of ' + it.threads + ' student threads answered' + (it.replyDays != null ? '; median first reply ' + fmtDays(it.replyDays) : '')) + '"><b>' + it.replies.length + '</b> · ' + it.answered + '/' + it.threads + ' threads' + (it.replyDays != null ? ' · ' + shortDays(it.replyDays) : '') + '</span>';
+      case 'quiz':
+        return it.attempts == null ? '<span class="ufaint">—</span>'
+          : '<span class="uxtra"><b>' + it.attempts + '</b>' + (it.awaiting ? ' · <span' + tipAttr(waitTip(it)).replace('class="uxtra ', 'class="') + '>' + it.awaiting + ' to grade</span>' : ' · all graded') + '</span>';
+      case 'grades': {
+        const t = FOUR.find(x => x.key === it.source);
+        return t ? '<span class="usrc">' + ICONS[t.icon] + t.name + '</span>' : '<span class="usrc">Manual entry</span>';
+      }
+    }
+    return '';
+  }
+
+  /* Declared widths, because every tool renders its own table — left to size
+     themselves one long item name shifts that table and the column boundaries
+     zig-zag down the page. */
+  const ITEM_COLS = '<colgroup><col><col style="width:118px"><col style="width:132px"><col style="width:118px">' +
+    '<col style="width:104px"><col style="width:104px"><col style="width:170px"><col style="width:96px"></colgroup>';
+
+  function toolBody(r, T) {
+    const items = r.det.items[T.key];
+    if (!items.length) return '<div class="utl-empty">No ' + T.name.toLowerCase() + ' items students can see.</div>';
+    const subHdr = T.key === 'discussion' ? 'Students posted' : 'Submitted';
+    let html = '<div class="uitbl-wrap"><table class="uitbl">' + ITEM_COLS +
+      '<thead><tr><th>Item</th><th>Start</th><th>Due</th><th>End</th><th class="r">' + subHdr +
+      '</th><th class="r">Evaluated</th><th>' + T.extra + '</th><th class="r">Feedback</th></tr></thead><tbody>';
+    for (const it of items) {
+      const sub = (it.forumName ? esc(it.forumName) : '') +
+        (it.error ? (it.forumName ? ' · ' : '') + '<span style="color:var(--bad)" title="' + esc(it.error) + '">couldn\'t read details</span>' : '');
+      html += '<tr>' +
+        '<td class="uiname" title="' + esc(it.name) + '"><a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.name) + '</a>' + (sub ? '<small>' + sub + '</small>' : '') + '</td>' +
+        '<td class="udt" title="' + esc(fmtDT(it.start)) + '">' + (it.start ? fmtD(it.start) : '<span class="ufaint">—</span>') + '</td>' +
+        '<td class="udt due" title="' + esc(fmtDT(it.due)) + '">' + (it.due ? fmtDT(it.due).replace(/, \d{4}/, '') : '<span class="ufaint">—</span>') + '</td>' +
+        '<td class="udt" title="' + esc(fmtDT(it.end)) + '">' + (it.end ? fmtD(it.end) : '<span class="ufaint">—</span>') + '</td>' +
+        '<td class="r">' + cntCell(it.submitted, it.n) + '</td>' +
+        '<td class="r">' + cntCell(it.evaluated, it.n || Math.max(it.submitted || 0, it.evaluated || 0), 'ev') + '</td>' +
+        '<td>' + extraCell(it) + '</td>' +
+        '<td class="r">' + itemBadge(it) + '</td>' +
+      '</tr>';
+    }
+    html += '</tbody></table></div>';
+
+    const tstate = r.timing[T.key];
+    let note = '';
+    if (tstate === 'load') {
+      const p = r.timingProg[T.key];
+      note = '<div class="utl-note">Reading each item\'s grade history… ' + p.done + ' / ' + p.total + '</div>';
+    } else if (tstate === 'done') {
+      const srcs = new Set(items.map(it => it.timingSource).filter(Boolean));
+      note = '<div class="utl-note">Feedback times from ' +
+        [srcs.has('eventlog') ? 'each grade item\'s event log' : '',
+         srcs.has('page') ? 'the tool\'s own "Published" dates' : '',
+         srcs.has('grades') ? 'the latest grade change' : ''].filter(Boolean).join(', ') + '.</div>';
+    }
+    html += '<div class="utl" data-tl="' + T.key + '">' + timelineHead(r, T) + '<div class="utl-svg"></div>' + note + '</div>';
+    return html;
+  }
+
+  function timelineHead(r, T) {
+    const items = r.det.items[T.key];
+    const days = toolTurnDays(r, T.key);
+    const med = median(days);
+    const k = sumKinds(items);
+    const instr = []; items.forEach(it => instr.push(...it.instrDays));
+    const dated = items.filter(it => it.due || it.end);
+    const never = dated.filter(it => (it.due || it.end) < Date.now() && (it.submitted || 0) > 0 && !(it.evaluated > 0)).length;
+    const waiting = items.reduce((t, it) => t + (it.awaiting || 0), 0);
+    let p;
+    if (!days.length) p = items.some(it => it.evaluated > 0)
+      ? 'Items have been evaluated, but there are no due dates to measure feedback time from.'
+      : 'No grades or feedback found for these items yet.';
+    else {
+      p = 'Students got a grade or feedback a median of <b>' + fmtDays(med) + '</b> after it was due (' + kindText(k) + ').';
+      if (humanCount(k) && (k.auto || k.system)) p += ' Instructor-graded only: <b>' + fmtDays(median(instr)) + '</b>.';
+      const late = instr.filter(d => d > 7).length;
+      if (late) p += ' ' + late + ' instructor grade' + (late === 1 ? ' came' : 's came') + ' more than a week after the due date.';
+    }
+    if (T.key === 'dropbox' || T.key === 'quiz') p += waiting
+      ? ' <b>' + waiting + '</b> submission' + (waiting === 1 ? ' is' : 's are') + ' still waiting to be evaluated.'
+      : (days.length ? ' Nothing is waiting to be evaluated.' : '');
+    if (never) p += ' <b>' + never + '</b> past-due item' + (never === 1 ? ' has' : 's have') + ' submissions and nothing evaluated.';
+    if (T.key === 'discussion') {
+      const thr = items.reduce((t, it) => t + (it.threads || 0), 0), ans = items.reduce((t, it) => t + (it.answered || 0), 0);
+      const rd = median(items.map(it => it.replyDays));
+      if (thr) p += ' The instructor replied in <b>' + ans + ' of ' + thr + '</b> student threads' + (rd != null ? ', median first reply ' + fmtDays(rd) : '') + '.';
+    }
+    const dia = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1l5 5-5 5-5-5z" fill="var(--ink)"/></svg>';
+    const dot = c => '<svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="' + c + '"/></svg>';
+    const leg = [
+      '<span><svg width="22" height="8" viewBox="0 0 22 8"><rect x="0" y="1" width="22" height="6" rx="3" fill="#dde8f2"/></svg>Open window</span>',
+      '<span>' + dia + 'Due</span>',
+      '<span><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="#4a9ad4" fill-opacity=".7"/></svg>' + (T.key === 'discussion' ? 'Student post' : 'Student submission') + '</span>'
+    ];
+    if (T.key === 'discussion') leg.push('<span><svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" rx="1.5" fill="var(--blue-deep)"/></svg>Instructor reply</span>');
+    CONFIG.turnaround.forEach(b => leg.push('<span>' + dot('var(--' + b.key + '-mark)') + 'Instructor ' + b.label.toLowerCase() + '</span>'));
+    leg.push('<span><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="var(--muted)" stroke-width="1.5"/></svg>Automatic grade</span>');
+    leg.push('<span><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round"/></svg>System zero</span>');
+    return '<div class="utl-h"><h3>Timeline — due vs. feedback</h3><p>' + p + '</p></div><div class="ulegend">' + leg.join('') + '</div>';
+  }
+
+  /* -------------------------------- TIMELINE -------------------------------- */
+  function drawTimelines(r, node) {
+    if (!r.det) return;
+    node.querySelectorAll('.utl[data-tl]').forEach(box => {
+      const tool = box.dataset.tl;
+      const host = box.querySelector('.utl-svg');
+      host.innerHTML = timelineSVG(r, tool, Math.max(760, host.clientWidth || box.clientWidth - 28 || 900));
+    });
+  }
+
+  function timelineSVG(r, tool, W) {
+    const items = r.det.items[tool].filter(it => it.due || it.end || it.start || it.subs.length || it.events.length);
+    if (!items.length) return '<div class="utl-empty">No dated activity to plot.</div>';
+    const now = Date.now();
+    const refOf = it => +(it.due || it.end || it.start || (it.events[0] && it.events[0].at) || 0);
+    const lanes = [...items].sort((a, b) => refOf(a) - refOf(b));
+
+    const core = [];
+    lanes.forEach(it => {
+      if (it.due) core.push(+it.due);
+      it.subs.forEach(s => core.push(+s.at));
+      it.events.forEach(e => core.push(+e.at));
+      it.replies.forEach(e => core.push(+e.at));
+    });
+    lanes.forEach(it => { if (!core.length) { if (it.start) core.push(+it.start); if (it.end) core.push(+it.end); } });
+    if (!core.length) return '<div class="utl-empty">No dated activity to plot.</div>';
+    let lo = Math.min(...core), hi = Math.max(...core);
+    lanes.forEach(it => {
+      if (it.start && +it.start < lo && lo - it.start < 21 * DAY) lo = +it.start;
+      if (it.end && +it.end > hi && it.end - hi < 21 * DAY) hi = +it.end;
+    });
+    if (lo < now && now - hi < 45 * DAY) hi = Math.max(hi, now);
+    const span = Math.max(hi - lo, 7 * DAY);
+    lo -= span * 0.03 + DAY / 2; hi += span * 0.03 + DAY / 2;
+
+    const LW = 230, RW = 74, X0 = LW, X1 = W - RW, top = 30, laneH = 30;
+    const H = top + lanes.length * laneH + 10;
+    const x = t => X0 + (t - lo) / (hi - lo) * (X1 - X0);
+    const clamp = v => Math.max(X0, Math.min(X1, v));
+    const parts = [];
+
+    // grid: weeks (faint), months (labels)
+    const wk = new Date(lo); wk.setHours(0, 0, 0, 0); wk.setDate(wk.getDate() - wk.getDay());
+    for (let t = +wk; t <= hi; t += 7 * DAY) if (t >= lo) parts.push('<line x1="' + x(t).toFixed(1) + '" x2="' + x(t).toFixed(1) + '" y1="' + (top - 4) + '" y2="' + (H - 6) + '" stroke="#eef2f7"/>');
+    const mo = new Date(lo); mo.setDate(1); mo.setHours(0, 0, 0, 0);
+    for (let d = new Date(mo); +d <= hi; d.setMonth(d.getMonth() + 1)) {
+      if (+d < lo) continue;
+      const xx = x(+d).toFixed(1);
+      parts.push('<line x1="' + xx + '" x2="' + xx + '" y1="' + (top - 8) + '" y2="' + (H - 6) + '" stroke="#dde3ec"/>');
+      parts.push('<text x="' + (+xx + 4) + '" y="' + (top - 12) + '" font-size="11" fill="#607d8b">' + d.toLocaleString('en-US', { month:'short' }) + (d.getMonth() === 0 ? ' ' + d.getFullYear() : '') + '</text>');
+    }
+    parts.push('<text x="' + (X1 + 8) + '" y="' + (top - 12) + '" font-size="10.5" fill="#8a9bab" letter-spacing=".05em">MEDIAN</text>');
+
+    lanes.forEach((it, i) => {
+      const y = top + i * laneH, cy = y + laneH / 2;
+      if (i % 2 === 0) parts.push('<rect x="0" y="' + y + '" width="' + W + '" height="' + laneH + '" fill="#f7f9fc"/>');
+      const maxCh = Math.floor((LW - 18) / 6.4);
+      const lbl = it.name.length > maxCh ? it.name.slice(0, maxCh - 1) + '…' : it.name;
+      parts.push('<text x="6" y="' + (cy + 4) + '" font-size="12" fill="#1a2940"><title>' + esc(it.name) + '</title>' + esc(lbl) + '</text>');
+
+      // open window
+      const ws = it.start ? clamp(x(+it.start)) : null, we = it.end ? clamp(x(+it.end)) : null;
+      if (ws != null || we != null) {
+        const a = ws != null ? ws : X0, b = we != null ? we : (it.due ? clamp(x(+it.due)) : X1);
+        if (b > a) parts.push('<g data-utip="' + esc('<b>' + esc(it.name) + '</b><br><span class=d>Open</span> ' + (fmtDT(it.start) || '—') + '<br><span class=d>Closes</span> ' + (fmtDT(it.end) || '—')) + '"><rect x="' + a.toFixed(1) + '" y="' + (cy - 4) + '" width="' + (b - a).toFixed(1) + '" height="8" rx="4" fill="#dde8f2"/></g>');
+      }
+
+      // due -> median feedback connector
+      const ref = it.due || it.end;
+      if (ref && it.turn != null) {
+        const k = humanCount(it.kinds) ? turnKey(it.turn) : 'none';
+        const x1 = clamp(x(+ref)), x2 = clamp(x(+ref + it.turn * DAY));
+        parts.push('<line x1="' + x1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y1="' + cy + '" y2="' + cy + '" stroke="' + (k === 'none' ? '#8a9bab' : 'var(--' + k + '-mark)') + '" stroke-width="2" stroke-dasharray="3 3"/>');
+      }
+
+      // submissions / posts
+      it.subs.forEach(s => {
+        if (+s.at < lo || +s.at > hi) return;
+        const xx = x(+s.at).toFixed(1);
+        parts.push('<g data-utip="' + esc((tool === 'discussion' ? 'Student post' : 'Submitted') + (s.who ? ' — <b>' + esc(s.who) + '</b>' : '') + '<br>' + fmtDT(s.at) + lateText(s.at, it.due)) + '"><circle cx="' + xx + '" cy="' + (cy - 6) + '" r="3.2" fill="#4a9ad4" fill-opacity=".7"/><circle cx="' + xx + '" cy="' + (cy - 6) + '" r="7" fill="transparent"/></g>');
+      });
+
+      // instructor discussion replies
+      it.replies.forEach(rp => {
+        if (+rp.at < lo || +rp.at > hi) return;
+        const xx = x(+rp.at);
+        parts.push('<g data-utip="' + esc('Instructor reply' + (rp.who ? ' — <b>' + esc(rp.who) + '</b>' : '') + '<br>' + fmtDT(rp.at)) + '"><rect x="' + (xx - 3.5).toFixed(1) + '" y="' + (cy + 2.5) + '" width="7" height="7" rx="1.5" fill="var(--blue-deep)" stroke="#fff" stroke-width="1"/><circle cx="' + xx.toFixed(1) + '" cy="' + (cy + 6) + '" r="7" fill="transparent"/></g>');
+      });
+
+      // grade / feedback events
+      it.events.forEach(e => {
+        if (+e.at < lo || +e.at > hi) return;
+        const xx = x(+e.at).toFixed(1);
+        const who = e.uid && r.det.names.get(e.uid) ? esc(r.det.names.get(e.uid)) : e.uname ? esc(e.uname) : '';
+        const by = e.by ? ' by ' + esc(e.by) : '';
+        if (e.kind === 'system') {
+          const xn = +xx, yy = cy + 6;
+          parts.push('<g data-utip="' + esc('System zero' + (e.by ? ' by ' + esc(e.by) : '') + (who ? '<br><span class=d>Student</span> ' + who : '') + '<br>' + fmtDT(e.at) + (e.grade ? '<br><span class=d>Grade</span> ' + esc(e.grade) : '')) + '"><path d="M' + (xn - 3).toFixed(1) + ' ' + (yy - 3) + 'l6 6M' + (xn + 3).toFixed(1) + ' ' + (yy - 3) + 'l-6 6" stroke="#607d8b" stroke-width="1.8" stroke-linecap="round"/><circle cx="' + xx + '" cy="' + yy + '" r="7" fill="transparent"/></g>');
+        } else if (e.kind === 'auto') {
+          parts.push('<g data-utip="' + esc('Graded automatically' + (who ? ' — ' + who : '') + '<br>' + fmtDT(e.at) + (e.grade ? '<br><span class=d>Grade</span> ' + esc(e.grade) : '')) + '"><circle cx="' + xx + '" cy="' + (cy + 6) + '" r="3.2" fill="#fff" stroke="#607d8b" stroke-width="1.4"/><circle cx="' + xx + '" cy="' + (cy + 6) + '" r="7" fill="transparent"/></g>');
+        } else {
+          const k = turnKey(e.days);
+          const col = e.days == null ? '#607d8b' : 'var(--' + k + '-mark)';
+          parts.push('<g data-utip="' + esc((e.kind === 'staff' ? 'Graded by other staff' : 'Instructor grade / feedback') + by + (who ? '<br><span class=d>Student</span> ' + who : '') + '<br>' + fmtDT(e.at) + (e.days != null ? '<br><b>' + fmtDays(e.days) + '</b> after due' : '') + (e.grade ? '<br><span class=d>Grade</span> ' + esc(e.grade) : '')) + '"><circle cx="' + xx + '" cy="' + (cy + 6) + '" r="4.2" fill="' + col + '" stroke="#fff" stroke-width="2"/><circle cx="' + xx + '" cy="' + (cy + 6) + '" r="8" fill="transparent"/></g>');
+        }
+      });
+
+      // due diamond on top
+      if (it.due && +it.due >= lo && +it.due <= hi) {
+        const xx = x(+it.due);
+        parts.push('<g data-utip="' + esc('<b>' + esc(it.name) + '</b><br><span class=d>Due</span> ' + fmtDT(it.due) + '<br>' + (it.submitted != null ? it.submitted + (it.n ? ' of ' + it.n : '') + ' submitted · ' : '') + (it.evaluated != null ? it.evaluated + ' evaluated' : '')) + '"><path d="M' + xx.toFixed(1) + ' ' + (cy - 6) + 'l6 6-6 6-6-6z" fill="#1a2940" stroke="#fff" stroke-width="1.5"/></g>');
+      }
+
+      // median badge
+      const auto = it.turn != null && !humanCount(it.kinds);
+      const k = it.turn == null ? 'none' : auto ? 'blue' : turnKey(it.turn);
+      const txt = it.turn == null ? (it.evaluated > 0 ? '✓' : '—') : auto ? 'auto' : shortDays(it.turn);
+      const fill = { green:'#e8f5e9', yellow:'#fdf6d9', orange:'#fff1e2', red:'#fdecec', none:'#eef2f6', blue:'#e8f1f8' }[k];
+      const ink  = { green:'#2e7d32', yellow:'#8a6d00', orange:'#e65100', red:'#c62828', none:'#607d8b', blue:'#0b4f7d' }[k];
+      parts.push('<rect x="' + (X1 + 10) + '" y="' + (cy - 10) + '" width="50" height="20" rx="10" fill="' + fill + '"/>' +
+        '<text x="' + (X1 + 35) + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="11.5" font-weight="600" fill="' + ink + '">' + esc(txt) + '</text>');
+    });
+
+    // today
+    if (now >= lo && now <= hi) {
+      const xx = x(now).toFixed(1);
+      parts.push('<line x1="' + xx + '" x2="' + xx + '" y1="' + (top - 6) + '" y2="' + (H - 6) + '" stroke="var(--blue)" stroke-width="1.5" stroke-dasharray="4 3"/>');
+      parts.push('<text x="' + xx + '" y="' + (top - 1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="var(--blue)">TODAY</text>');
+    }
+
+    return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" ' +
+      'aria-label="Timeline of due dates, submissions and instructor feedback" ' +
+      'font-family="var(--sans)">' + parts.join('') + '</svg>';
+  }
+  function lateText(at, due) {
+    if (!due) return '';
+    const d = (at - due) / DAY;
+    return d > 0.01 ? '<br><span class=d>' + fmtDays(d) + ' late</span>' : '';
+  }
+
+  /* --------------------------------- tooltip ---------------------------------
+     Its own node: the page's #tip is driven by the content and attendance
+     shelves with .hidden, and sharing one element would make each clear the
+     other's. */
+  (function tips() {
+    const tip = document.createElement('div');
+    tip.className = 'utip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    const show = g => { tip.innerHTML = g.getAttribute('data-utip'); tip.style.display = 'block'; };
+    document.addEventListener('mouseover', e => {
+      const g = e.target.closest && e.target.closest('[data-utip]');
+      if (!g) { tip.style.display = 'none'; return; }
+      show(g);
+    });
+    document.addEventListener('focusin', e => {
+      const g = e.target.closest && e.target.closest('[data-utip]');
+      if (!g) { tip.style.display = 'none'; return; }
+      show(g);
+      const b = g.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8)) + 'px';
+      tip.style.top = (b.bottom + h + 8 > window.innerHeight ? b.top - h - 6 : b.bottom + 6) + 'px';
+    });
+    document.addEventListener('focusout', () => { tip.style.display = 'none'; });
+    document.addEventListener('mousemove', e => {
+      if (tip.style.display !== 'block') return;
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      let l = e.clientX + 14, t = e.clientY + 14;
+      if (l + w > window.innerWidth - 8) l = e.clientX - w - 14;
+      if (t + h > window.innerHeight - 8) t = e.clientY - h - 14;
+      tip.style.left = l + 'px'; tip.style.top = t + 'px';
+    });
+  })();
+
+  /* --------------------------------- exports --------------------------------- */
+  function exportRows() {
+    const courses = [], items = [];
+    for (const r of U.shown) {
+      const c = r.c, s = r.sum;
+      const fac = s && s.roster && isList(s.roster.faculty) ? s.roster.faculty.map(f => f.name).join('; ') : '';
+      const n = k => s && isList(s[k]) ? s[k].length : '';
+      courses.push({
+        Term:c.termName, Department:c.deptName, Course:c.name, Code:c.code, OrgUnitId:c.id, Instructor:fac,
+        Students: r.det && r.det.N != null ? r.det.N : '',
+        Dropbox:n('folders'), Discussions:n('topics'), Quizzes:n('quizzes'), GradeItems:n('grades'),
+        InstructorMedianFeedbackDays: r.det ? round1(median(courseTurnDays(r))) : '',
+        DetailsLoaded: r.det ? 'Yes' : 'No'
+      });
+      if (!r.det) continue;
+      for (const T of FOUR) for (const it of r.det.items[T.key]) {
+        items.push({
+          Term:c.termName, Department:c.deptName, Course:c.name, Code:c.code, OrgUnitId:c.id, Instructor:fac,
+          Tool:T.name, Item:it.name, ItemId:it.id,
+          Start:fmtDT(it.start), Due:fmtDT(it.due), End:fmtDT(it.end),
+          Students: it.n == null ? '' : it.n,
+          Submitted: it.submitted == null ? '' : it.submitted,
+          Evaluated: it.evaluated == null ? '' : it.evaluated,
+          Awaiting: it.awaiting == null ? '' : it.awaiting,
+          InstructorReplies: it.tool === 'discussion' ? it.replies.length : '',
+          StudentThreadsAnswered: it.tool === 'discussion' && it.threads != null ? it.answered + ' of ' + it.threads : '',
+          Source: it.tool === 'grades' ? (FOUR.find(t => t.key === it.source) || { name:'Manual entry' }).name : '',
+          FirstFeedback: fmtDT(it.firstFb), LastFeedback: fmtDT(it.lastFb),
+          MedianFeedbackDays: round1(it.turn),
+          InstructorMedianDays: round1(it.instrTurn),
+          InstructorGrades: humanCount(it.kinds), AutomaticGrades: it.kinds.auto || 0, SystemZeros: it.kinds.system || 0,
+          TimingFrom: { eventlog:'Grade event log', grades:'Latest grade change', page:'Published dates' }[it.timingSource] || '',
+          Link: it.url
+        });
+      }
+    }
+    return { courses, items };
+  }
+
+  const FILE = 'brightspace_tool_usage';
+  const detailNote = 'Open courses or press Load all details to include every item.';
+
+  function exportUsageCSV() {
+    const { courses, items } = exportRows();
+    const rows = items.length ? items : courses;
+    if (!rows.length) return;
+    const cols = Object.keys(rows[0]).map(k => [k, r => r[k]]);
+    exportCSV(cols, rows, FILE);
+    if (!items.length) U.flash('Exported the course list only — ' + detailNote);
+  }
+
+  /* Two tabs (Courses + Items), so this builds the workbook itself rather than
+     going through the page's one-table export. */
+  function exportUsageXLSX() {
+    const { courses, items } = exportRows();
+    if (!courses.length) return;
+    const sheets = [];
+    const add = (name, rows) => {
+      if (!rows.length) return;
+      const header = Object.keys(rows[0]);
+      sheets.push({ name, header, rows: rows.map(r => header.map(h => r[h])) });
+    };
+    add('Courses', courses);
+    add('Items', items);
+    const files = [
+      { name:'[Content_Types].xml', data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) +
+          '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+      { name:'_rels/.rels', data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name:'xl/workbook.xml', data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+        sheets.map((s, i) => '<sheet name="' + xesc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') +
+        '</sheets></workbook>' },
+      { name:'xl/_rels/workbook.xml.rels', data:
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) +
+          '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') +
+        '</Relationships>' }
+    ];
+    sheets.forEach((s, i) => files.push({ name:'xl/worksheets/sheet' + (i + 1) + '.xml', data:sheetXml(s.header, s.rows) }));
+    download(new Blob([zipStore(files)], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      FILE + '_' + stamp() + '.xlsx');
+    if (!items.length) U.flash('Exported the course list only — ' + detailNote);
+  }
+
+  /* ================================= the panel ================================= */
+  return class ToolUsageTool extends Tool {
+    constructor() {
+      super('usage', { file:FILE, sheet:'Tool Usage' });
+      U = this;
+      this.reports    = new Map();
+      this.rosters    = new Map();   // course id -> { students, faculty }, shared by the Faculty picker and the scan
+      this.rosterFail = new Map();
+      this.rosterJob  = null;
+      this.shown      = [];
+
+      makePicker('dept',   { btn:'.js-deptbtn',   label:'.js-deptlabel',   picks:'.js-deptpicks',
+        search:'Search departments…', empty:'No departments match.', options:deptOptions });
+      makePicker('course', { btn:'.js-coursebtn', label:'.js-courselabel', picks:'.js-coursepicks',
+        search:'Search courses…', empty:'No courses match.', options:courseOptions,
+        status: () => (this.rosterJob && P.fac.picked.size) ? 'Matching courses to faculty… ' + this.rosterJob.done + ' / ' + this.rosterJob.total : '' });
+      makePicker('fac',    { btn:'.js-facbtn',    label:'.js-faclabel',    picks:'.js-facpicks',
+        search:'Search faculty…', empty:'No faculty found in these courses.', options:facultyOptions,
+        status: () => this.rosterJob ? 'Reading faculty from the classlists… ' + this.rosterJob.done + ' / ' + this.rosterJob.total + ' courses' : '' });
+
+      document.addEventListener('click', e => {
+        if (openP && !openP.menu.contains(e.target) && !openP.btn.contains(e.target)) openPicker(openP, false);
+      });
+      document.addEventListener('keydown', e => {
+        if (!openP) return;
+        const p = openP, opts = [...p.list.querySelectorAll('.opt')];
+        if (e.key === 'Escape') { openPicker(p, false); p.btn.focus(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); p.cursor = Math.min(p.cursor + 1, opts.length - 1); paintCursorP(p); if (opts[p.cursor]) opts[p.cursor].scrollIntoView({ block:'nearest' }); }
+        else if (e.key === 'ArrowUp')   { e.preventDefault(); p.cursor = Math.max(p.cursor - 1, 0); paintCursorP(p); if (opts[p.cursor]) opts[p.cursor].scrollIntoView({ block:'nearest' }); }
+        else if ((e.key === 'Enter' || (e.key === ' ' && document.activeElement !== p.input)) && p.cursor >= 0 && opts[p.cursor]) { e.preventDefault(); togglePick(p, opts[p.cursor].dataset.id); }
+      });
+      let rz = 0;
+      window.addEventListener('resize', () => {
+        if (openP) placeMenu(openP);
+        clearTimeout(rz);
+        rz = setTimeout(() => this.shown.forEach(r => {
+          if (!r.open) return;
+          const host = coursesHost();
+          const n = host && host.querySelector('.ucourse[data-id="' + cssId(r.c.id) + '"]');
+          if (n) drawTimelines(r, n);
+        }), 150);
+      });
+      window.addEventListener('scroll', () => { if (openP) placeMenu(openP); }, true);
+
+      cascade();
+    }
+
+    /* a one-line note above the results, for the two export remarks */
+    flash(msg) {
+      const host = resHost();
+      if (!host || host.hidden) return;
+      let b = host.querySelector('.js-flash');
+      if (!b) {
+        b = document.createElement('div');
+        b.className = 'banner info js-flash';
+        host.insertBefore(b, host.firstChild);
+      }
+      b.textContent = msg;
+    }
+
+    /* the terms at the top changed */
+    onTermsChanged() {
+      super.onTermsChanged();
+      cascade();
+    }
+    /* the course list was reloaded, so every pick and roster is stale */
+    onReset() {
+      this.reports.clear(); this.rosters.clear(); this.rosterFail.clear();
+      this.rosterJob = null; this.shown = []; this.search = '';
+      if (this.seen) this.seen.clear();
+      ['dept', 'course', 'fac'].forEach(k => { if (P[k]) { P[k].picked.clear(); P[k].picksEl.innerHTML = ''; } });
+      cascade();
+    }
+    /* why Run is greyed out, when a term is picked but nothing else is */
+    extraGuard() {
+      if (!P.dept.picked.size && !P.fac.picked.size) return 'Pick a department or a faculty member in this panel first.';
+      return null;
+    }
+
+    /* Which courses have actually been read, per term. This is kept on the
+       panel rather than in the per-term cache entry, because the run cycle
+       hands a report a brand new bucket for every term it rescans — and that
+       would throw away the record of what was already read, so widening the
+       picks by one course would re-read the whole term. */
+    newBucket() { return {}; }
+    seenIn(key) {
+      const k = String(key);
+      if (!this.seen) this.seen = new Map();
+      if (!this.seen.has(k)) this.seen.set(k, new Set());
+      return this.seen.get(k);
+    }
+
+    /* Narrowing the picks is a pure filter; widening them reads the courses
+       that were never scanned, and only those. */
+    needsRescan(key) {
+      const seen = this.seenIn(key);
+      return targetCourses().some(c => c.termId === String(key) && !seen.has(c.id));
+    }
+
+    onRefetch(terms) {
+      const want = new Set(terms.map(t => String(t.id)));
+      want.forEach(k => this.seenIn(k).clear());
+      targetCourses().forEach(c => {
+        if (!want.has(c.termId)) return;
+        const r = this.reports.get(c.id);
+        if (r) resetRep(r);
+      });
+    }
+
+    async scan(work, buckets) {
+      if (P.fac.picked.size) { this.setMsg('Matching courses to faculty…'); await ensureRosters(facultyScope()); }
+
+      const targets = targetCourses();
+      const byId = new Map(targets.map(c => [c.id, c]));
+      this.shown = targets.map(repFor);
+      this.rows  = this.shown;
+
+      // List the courses before reading them, so the rows fill in as they land.
+      const host = resHost();
+      host.hidden = false;
+      host.innerHTML = '';
+      const wrap = document.createElement('div');
+      host.appendChild(wrap);
+      renderShell(wrap);
+
+      const todo = [];
+      for (const w of work) {
+        const rec = byId.get(String(w.courseId));
+        if (!rec) continue;
+        const seen = this.seenIn(w.key);
+        if (seen.has(rec.id)) continue;
+        todo.push({ rec, seen, r:repFor(rec) });
+      }
+      this.stats.total = todo.length;
+      this.tick(true);
+      if (!todo.length) return;
+
+      this.setMsg('Reading each course\'s tools…');
+      await pool(todo, async t => {
+        await scanSummary(t.r);
+        t.seen.add(t.rec.id);
+        this.bump();
+        paintCourse(t.r);
+        paintTiles();
+        if (t.r.open) scanDetail(t.r);
+      }, this.ctl);
+    }
+
+    build() {
+      this.shown = targetCourses().map(repFor);
+      this.rows  = this.shown;
+    }
+
+    renderResults(host) { renderShell(host); }
+
+    /* Reads every listed course's items in one pass, so an export has
+       everything without opening each course by hand. */
+    async loadAllDetails() {
+      if (this.running) return;
+      const need = this.shown.filter(r => r.sumState === 'done' && r.detState !== 'done');
+      if (!need.length) { this.flash('Every listed course already has its details loaded.'); return; }
+
+      this.running = true;
+      this.ctl = { cancelled:false };
+      this.stats = { total:need.length, done:0 };
+      this.t0 = Date.now(); this.calls0 = net.calls;
+      this.runBtn.disabled = true;
+      if (this.refetchBtn) this.refetchBtn.hidden = true;
+      if (this.stopBtn) this.stopBtn.hidden = false;
+      this.progEl.hidden = false;
+      this.setBadge('Running…', 'busy');
+      this.setMsg('Reading submissions, posts, attempts and grades…');
+
+      await pool(need, async r => { await scanDetail(r); this.bump(); }, this.ctl, Math.max(2, Math.ceil(net.n / 2)));
+
+      this.running = false;
+      if (this.stopBtn) this.stopBtn.hidden = true;
+      this.progEl.hidden = true;
+      this.setBadge(this.badgeText(), this.badgeClass());
+      paintTiles();
+      cascade();
+    }
+
+    reuseMessage() { return 'Re-listed from memory — nothing was read again.'; }
+    emptyMessage() { return 'No course in the selected terms matches the department, course and faculty picked above.'; }
+    badgeText()    { return plural(this.rows.length, 'course'); }
+    badgeClass()   { return 'done'; }
+  };
+})();
+
 /* ------------------------------ help popovers ------------------------------ */
 function hideHelp() { $('helpPop').removeAttribute('data-open'); }
 /* Any element carrying data-help gets the popover — the "?" markers and the
@@ -6069,6 +8145,14 @@ function guardReason(btn) {
       : 'Your course list hasn\'t loaded. Press "Reload my course list" at the top of the page.';
   }
   if (!selectedTerms().length) return NO_TERM_MSG;
+  // A report with options of its own says why itself — Instructor Tool Usage
+  // still needs a department or a faculty member after the term is picked.
+  const sec = btn.closest('.tool');
+  const tool = sec && TOOLS[sec.dataset.tool];
+  if (tool && !tool.running && tool.extraGuard) {
+    const own = tool.extraGuard();
+    if (own) return own;
+  }
   return 'This report is already running.';
 }
 
@@ -6136,7 +8220,10 @@ const DEMO = (() => {
         IsActive: rnd() > 0.12,
         StartDate: start.toISOString(),
         EndDate: end.toISOString(),
-        Semester:{ Identifier:t.id, Name:t.name }
+        Semester:{ Identifier:t.id, Name:t.name },
+        /* the tool usage report groups by department, which the real payload
+           carries on every offering */
+        Department:{ Identifier:8000 + subjects.indexOf(s), Name:nouns[subjects.indexOf(s)] }
       });
     }
     courses[t.id] = list;
@@ -6207,7 +8294,103 @@ const DEMO = (() => {
       '</tbody></table></body></html>';
   };
 
-  return { terms, courses, tocFor, classlistFor, registersFor, attendanceDataFor };
+  /* ---- instructor tool usage: four tools per course, deterministic per OU ---- */
+  const h = (n, salt) => { let x = (Number(n) || 0) * 2654435761 + salt * 40503; x ^= x >>> 13; return Math.abs(x) % 1000; };
+  const ago = d => new Date(Date.now() - d * 864e5).toISOString();
+  const STU = ['Doe, Jane','Roe, Sam','Lin, Wei','Baptiste, Noel','Kerr, Amara','Vogel, Tom','Ash, Priya','Nolan, Dee'];
+
+  const facultyFor = ou => {
+    const n = Number(ou) || 0;
+    if (n % 13 === 0) return [];
+    const k = (n % 3 === 0) ? 2 : 1;
+    return Array.from({ length:k }, (_, i) => ({ id:String(700000 + ((n + i) % FAC.length)), name:FAC[(n + i) % FAC.length] }));
+  };
+  const studentsFor = ou => {
+    const n = Number(ou) || 0;
+    const k = 5 + (n % 4);
+    return Array.from({ length:k }, (_, i) => ({ id:String(n * 100 + i), name:STU[i % STU.length] }));
+  };
+  const itemCount = (ou, salt, max) => h(ou, salt) % (max + 1);
+
+  const foldersFor = ou => {
+    const stu = studentsFor(ou).length;
+    return Array.from({ length:itemCount(ou, 3, 4) }, (_, i) => {
+      const sub = 2 + (h(ou, 10 + i) % Math.max(1, stu - 1));
+      return {
+        Id: 4000 + i, Name:['Week 1 Essay','Lab Report','Case Study','Final Project'][i % 4],
+        IsHidden:false,
+        Availability:{ StartDate:ago(40 - i * 5), EndDate:ago(5 - i) },
+        DueDate: ago(21 - i * 6),
+        GradeItemId: 9000 + i,
+        TotalUsers: stu, TotalUsersWithSubmissions: sub, TotalUsersWithFeedback: Math.max(0, sub - (i % 3)),
+        Assessment:{ ScoreDenominator:100 }
+      };
+    });
+  };
+  const submissionsFor = (ou, db) => {
+    const i = Number(db) - 4000;
+    const stu = studentsFor(ou);
+    const sub = 2 + (h(ou, 10 + i) % Math.max(1, stu.length - 1));
+    return stu.slice(0, sub).map((s, k) => ({
+      Entity:{ EntityId:s.id, EntityType:'User', DisplayName:s.name },
+      Submissions:[{ SubmissionDate: ago(22 - i * 6 - (k % 3)) }],
+      Status: k % 3 === 0 ? 3 : 1
+    }));
+  };
+  const forumsFor = ou => Array.from({ length: itemCount(ou, 5, 2) }, (_, i) => ({ ForumId: 500 + i, Name:['Class Discussions','Group Work'][i % 2], IsHidden:false }));
+  const topicsFor = (ou, forumId) => {
+    const f = Number(forumId) - 500;
+    return Array.from({ length: 1 + (h(ou, 20 + f) % 2) }, (_, i) => ({
+      TopicId: 600 + f * 10 + i, Name:['Introductions','Weekly Reflection','Debate'][(f + i) % 3],
+      IsHidden:false, StartDate: ago(45), EndDate: ago(3),
+      DueDate: ago(14 - i * 4), ScoreOutOf: (f + i) % 2 ? 10 : 0, GradeItemId: null
+    }));
+  };
+  const postsFor = (ou, topicId) => {
+    const t = Number(topicId);
+    const fac = facultyFor(ou), stu = studentsFor(ou);
+    const out = [];
+    stu.slice(0, 3 + (h(ou, t) % 3)).forEach((s, i) => {
+      out.push({ PostingUserId:s.id, DatePosted: ago(16 - i), ThreadId: t * 100 + i, ParentPostId:null, IsDeleted:false, PostingUserDisplayName:s.name });
+      if (fac.length && i % 2 === 0) out.push({ PostingUserId:fac[0].id, DatePosted: ago(14 - i), ThreadId: t * 100 + i, ParentPostId: 1, IsDeleted:false, PostingUserDisplayName:fac[0].name });
+    });
+    return out;
+  };
+  const quizzesFor = ou => Array.from({ length: itemCount(ou, 7, 3) }, (_, i) => ({
+    QuizId: 300 + i, Name:['Chapter 1 Quiz','Midterm','Chapter 5 Quiz'][i % 3], IsActive:true,
+    StartDate: ago(35 - i * 7), EndDate: ago(4), DueDate: ago(18 - i * 7), GradeItemId: 9500 + i
+  }));
+  const attemptsFor = (ou, qi) => {
+    const i = Number(qi) - 300;
+    return studentsFor(ou).slice(0, 3 + (h(ou, 30 + i) % 3)).map((s, k) => ({
+      UserId:s.id, Completed: ago(19 - i * 7 - (k % 2)), IsGraded: true
+    }));
+  };
+  const classlistApiFor = ou => facultyFor(ou).concat(studentsFor(ou)).map(p => ({
+    Identifier:p.id, Username: p.name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 8)
+  }));
+  const gradeItemsFor = ou => {
+    const items = [];
+    foldersFor(ou).forEach((f, i) => items.push({ Id: 9000 + i, Name:f.Name, GradeType:'Numeric', MaxPoints:100, IsHidden:false, AssociatedTool:{ ToolItemId: f.Id } }));
+    quizzesFor(ou).forEach((q, i) => items.push({ Id: 9500 + i, Name:q.Name, GradeType:'Numeric', MaxPoints:50, IsHidden:false, AssociatedTool:{ ToolItemId: q.QuizId } }));
+    items.push({ Id: 9900, Name:'Participation', GradeType:'Numeric', MaxPoints:20, IsHidden:false, AssociatedTool:null });
+    return items;
+  };
+  const gradeValuesFor = (ou, gid) => {
+    const g = Number(gid);
+    const fac = facultyFor(ou), stu = studentsFor(ou);
+    const by = fac.length ? fac[0].id : null;
+    const lag = 1 + (h(ou, g) % 20);                 // days from due to the grade
+    return { Objects: stu.slice(0, 3 + (h(ou, g + 1) % 3)).map((s, i) => ({
+      User:{ Identifier:s.id },
+      GradeValue:{ PointsNumerator: 60 + (h(ou, g + i) % 40), DisplayedGrade:'B',
+                   LastModified: ago(Math.max(1, 20 - lag - i)), LastModifiedBy: by }
+    })) };
+  };
+
+  return { terms, courses, tocFor, classlistFor, registersFor, attendanceDataFor,
+           facultyFor, studentsFor, foldersFor, submissionsFor, forumsFor, topicsFor, postsFor,
+           quizzesFor, attemptsFor, classlistApiFor, gradeItemsFor, gradeValuesFor };
 })();
 
 async function demoJSON(path) {
@@ -6229,8 +8412,9 @@ async function demoJSON(path) {
   m = path.match(/enrollments\/orgUnits\/(\d+)\/users/);
   if (m) {
     const n = Number(m[1]);
-    return { PagingInfo:{ HasMoreItems:false }, Items: Array.from({ length:6 + (n % 9) }, (_, i) => ({
-      User:{ Identifier:String(n * 100 + i) }, Role:{ Name:'Student' } })) };
+    return { PagingInfo:{ HasMoreItems:false },
+             Items: DEMO.facultyFor(n).map(f => ({ User:{ Identifier:f.id, DisplayName:f.name }, Role:{ Name:'Faculty' } }))
+               .concat(DEMO.studentsFor(n).map(s => ({ User:{ Identifier:s.id, DisplayName:s.name }, Role:{ Name:'Student' } }))) };
   }
 
   m = path.match(/\/(\d+)\/grades\/final\/values/);
@@ -6249,6 +8433,28 @@ async function demoJSON(path) {
   }
   m = path.match(/\/(\d+)\/grades\/?\?/);
   if (m) return { Objects:[{ Id:1, GradeType:'Numeric', MaxPoints:100, Name:'Total' }] };
+
+  /* ---- instructor tool usage ---- */
+  m = path.match(/\/(\d+)\/dropbox\/folders\/(\d+)\/submissions/);
+  if (m) return DEMO.submissionsFor(m[1], m[2]);
+  m = path.match(/\/(\d+)\/dropbox\/folders/);
+  if (m) return DEMO.foldersFor(m[1]);
+  m = path.match(/\/(\d+)\/discussions\/forums\/(\d+)\/topics\/(\d+)\/posts/);
+  if (m) return DEMO.postsFor(m[1], m[3]);
+  m = path.match(/\/(\d+)\/discussions\/forums\/(\d+)\/topics/);
+  if (m) return DEMO.topicsFor(m[1], m[2]);
+  m = path.match(/\/(\d+)\/discussions\/forums/);
+  if (m) return DEMO.forumsFor(m[1]);
+  m = path.match(/\/(\d+)\/quizzes\/(\d+)\/attempts/);
+  if (m) return DEMO.attemptsFor(m[1], m[2]);
+  m = path.match(/\/(\d+)\/quizzes/);
+  if (m) return DEMO.quizzesFor(m[1]);
+  m = path.match(/\/(\d+)\/classlist/);
+  if (m) return DEMO.classlistApiFor(m[1]);
+  m = path.match(/\/(\d+)\/grades\/(\d+)\/values/);
+  if (m) return DEMO.gradeValuesFor(m[1], m[2]);
+  m = path.match(/\/(\d+)\/grades\/?$/);
+  if (m) return DEMO.gradeItemsFor(m[1]);
 
   m = path.match(/\/courses\/(\d+)/);
   if (m) {
@@ -6278,6 +8484,7 @@ async function boot() {
   new TemplateTool();
   new AttendanceTool();
   new InstructorTool();
+  new ToolUsageTool();
   new CopyBatchTool();
   new EnrollBatchTool();
   new NewsBatchTool();

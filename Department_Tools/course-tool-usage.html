@@ -1,0 +1,2735 @@
+<!DOCTYPE html>
+<!--
+  ==========================================================================
+  Instructor Tool Usage
+  Shows how instructors use Dropbox, Discussions, Quizzes, and Grades in each course, and how long they take to grade or give feedback.
+
+  Created by Jonathan Sorrenti
+  Part of D2L Brightspace APIs: https://github.com/jonsorr/D2L_Brightspace_APIs
+  Licensed under the MIT License. Free to use, modify, and share.
+  If this tool saves you time, please consider sponsoring:
+  https://github.com/sponsors/jonsorr
+
+  D2L and Brightspace are trademarks of D2L Corporation. This is an
+  independent community project, not affiliated with or endorsed by D2L.
+  ==========================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Jonathan Sorrenti">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instructor Tool Usage</title>
+<style>
+  :root{
+    --ink:#10151c;
+    --muted:#5b6673;
+    --faint:#8a94a1;
+    --line:#e2e6ec;
+    --line-soft:#eef1f5;
+    --bg:#ffffff;
+    --surface:#f7f8fa;
+    --accent:#1d4d7f;
+    --accent-2:#3b78b5;
+    --accent-soft:#e8eff6;
+    --ok:#146c43; --ok-bg:#e7f4ec; --ok-line:#b9dfc9;
+    --warn:#8a5200; --warn-bg:#fdf1de; --warn-line:#f0d3a0;
+    --none:#5b6673; --none-bg:#f0f2f5; --none-line:#dce0e6;
+    --bad:#a52a1f; --bad-bg:#fcebe9; --bad-line:#f2c2bc;
+    /* four-step turnaround scale: green -> yellow -> orange -> red */
+    --green:#146c43;  --green-bg:#e7f4ec;  --green-line:#b9dfc9;  --green-mark:#2e9a62;
+    --yellow:#7a6300; --yellow-bg:#fbf3cf; --yellow-line:#e9d98a; --yellow-mark:#d1ad00;
+    --orange:#a2500a; --orange-bg:#fce7d5; --orange-line:#f3caa1; --orange-mark:#e07a1f;
+    --red:#a52a1f;    --red-bg:#fcebe9;    --red-line:#f2c2bc;    --red-mark:#cf3b2c;
+    --radius:8px;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    /* one column template for every course row, so the columns read straight down */
+    --ccols:34px minmax(230px,1fr) 190px 92px 104px 92px 96px 118px;
+    /* one column template for every tool row */
+    --tcols:30px minmax(170px,1fr) 96px 168px 150px 140px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--sans);color:var(--ink);background:var(--surface);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1320px;margin:0 auto;padding:20px 16px 56px}
+
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .head h1{margin:0;font-size:19px;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+  .head h1 .mark{width:22px;height:22px;border-radius:5px;background:var(--accent);display:inline-flex;align-items:center;justify-content:center;color:#fff;flex:0 0 auto}
+  .head .sub{margin:4px 0 0 31px;color:var(--muted);font-size:12.5px;max-width:70ch}
+  .head .meta{text-align:right;font-size:11.5px;color:var(--faint);line-height:1.6}
+  .head .meta b{color:var(--ink);font-weight:600}
+  .head .meta code{font-family:var(--mono);font-size:11px}
+
+  .card{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:14px}
+  .card-h{padding:11px 14px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .card-h h2{margin:0;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .card-b{padding:14px}
+
+  .banner{border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;font-size:13px;border:1px solid}
+  .banner b{display:block;margin-bottom:2px}
+  .banner.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+  .banner.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+  .banner.info{background:var(--accent-soft);border-color:#c7d8e8;color:var(--accent)}
+
+  .field{margin-bottom:16px}
+  .field:last-child{margin-bottom:0}
+  .lab{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--ink)}
+  .lab .step{width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:10.5px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+  .hint{font-size:11.5px;color:var(--faint);margin-top:5px}
+  .row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .col{flex:1 1 220px;min-width:210px}
+  .menu-status{padding:7px 10px;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line-soft);background:var(--surface)}
+
+  .picker{position:relative}
+  .picker-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:inherit;font-size:13px;text-align:left;cursor:pointer;color:var(--ink)}
+  .picker-btn:hover:not(:disabled){border-color:#c3ccd6}
+  .picker-btn:disabled{background:var(--surface);color:var(--faint);cursor:not-allowed}
+  .picker-btn .chev{color:var(--faint);flex:0 0 auto}
+  .picker-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .menu{position:fixed;z-index:9999;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(16,21,28,.16);display:none;flex-direction:column;overflow:hidden}
+  .menu[data-open="1"]{display:flex}
+  .menu-top{padding:8px;border-bottom:1px solid var(--line-soft);display:flex;gap:6px;align-items:center}
+  .menu-top input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font:inherit;font-size:12.5px}
+  .menu-top button{appearance:none;border:1px solid var(--line);background:var(--bg);border-radius:5px;font:inherit;font-size:11.5px;padding:6px 8px;cursor:pointer;color:var(--muted);white-space:nowrap}
+  .menu-top button:hover{background:var(--surface)}
+  .menu-list{overflow-y:auto;max-height:300px;padding:4px}
+  .menu-foot{padding:8px;border-top:1px solid var(--line-soft);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .menu-foot span{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .menu-foot button{appearance:none;border:0;background:var(--accent);color:#fff;border-radius:5px;font:inherit;font-size:12px;font-weight:600;padding:6px 13px;cursor:pointer}
+  .menu-foot button:hover{background:#17416c}
+  .opt{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:5px;cursor:pointer;font-size:13px;user-select:none}
+  .opt:hover,.opt.cursor{background:var(--surface)}
+  .opt .box{width:15px;height:15px;border:1.5px solid #c3ccd6;border-radius:4px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+  .opt[aria-selected="true"] .box{background:var(--accent);border-color:var(--accent)}
+  .opt[aria-selected="true"] .box::after{content:"";width:8px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+  .opt .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .opt .nm small{display:block;font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+  .opt .id{font-family:var(--mono);font-size:10.5px;color:var(--faint);white-space:nowrap}
+  .menu-empty{padding:14px;text-align:center;color:var(--faint);font-size:12.5px}
+
+  .picks{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .pick{display:inline-flex;align-items:center;gap:5px;background:var(--accent-soft);color:var(--accent);border:1px solid #c7d8e8;border-radius:20px;padding:2px 6px 2px 9px;font-size:11.5px;font-weight:500;max-width:100%}
+  .pick > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pick button{appearance:none;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;line-height:1;padding:2px;opacity:.65;border-radius:50%}
+  .pick button:hover{opacity:1;background:rgba(29,77,127,.12)}
+  .pick.more{background:var(--surface);color:var(--muted);border-color:var(--line);padding-right:9px}
+
+  select.sel{padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px;background:var(--bg)}
+
+  .btn{appearance:none;font:inherit;font-size:13px;font-weight:600;border-radius:6px;cursor:pointer;padding:9px 16px;display:inline-flex;align-items:center;gap:7px;border:1px solid transparent}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover:not(:disabled){background:#17416c}
+  .btn-primary:disabled{background:#a9b6c4;cursor:not-allowed}
+  .btn-ghost{background:var(--bg);border-color:var(--line);color:var(--ink)}
+  .btn-ghost:hover:not(:disabled){background:var(--surface)}
+  .btn-ghost:disabled{opacity:.5;cursor:not-allowed}
+  .btn-sm{padding:6px 11px;font-size:12px}
+  .actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding-top:2px}
+
+  .bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .18s linear}
+  .bar.indet i{width:30% !important;animation:indet 1.1s ease-in-out infinite}
+  @keyframes indet{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+  .bar.credit i{background:var(--ok);transition:width .3s ease}
+  .bar.credit.low i{background:#c08a00}
+  .bar.credit.crit i{background:var(--bad)}
+  .prog-line{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;margin-bottom:6px;color:var(--muted)}
+  .prog-line b{color:var(--ink);font-weight:600}
+  .prog-sub{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--faint);margin-top:6px;font-variant-numeric:tabular-nums}
+  .credit-line{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin:12px 0 5px}
+
+  /* summary tiles */
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 14px}
+  .tile{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 14px;display:flex;flex-direction:column;gap:2px}
+  .tile .n{font-size:22px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;display:flex;align-items:center;gap:8px}
+  .tile .n svg{width:16px;height:16px;color:var(--accent)}
+  .tile .k{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+
+  .search{padding:6px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px;width:240px}
+
+  /* ---------- course accordion ---------- */
+  .clist-wrap{overflow-x:auto}
+  .clist{min-width:1020px}
+  .grid{display:grid;grid-template-columns:var(--ccols);align-items:center}
+  .chead{padding:0 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:2}
+  .chead > div{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:650;padding:9px 8px;white-space:nowrap}
+  .chead .r,.crow .r{text-align:right;justify-content:flex-end}
+  .course{border-bottom:1px solid var(--line-soft);background:var(--bg)}
+  .course:last-child{border-bottom:0}
+  .crow{padding:0 14px;min-height:56px;cursor:pointer;transition:background .12s}
+  .crow > div{padding:9px 8px;min-width:0}
+  .crow:hover{background:var(--surface)}
+  .course.open > .crow{background:var(--accent-soft)}
+  .crow:focus-visible,.trow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .caret{width:22px;height:22px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);transition:transform .15s}
+  .course.open > .crow .caret,.tool.open > .trow .caret{transform:rotate(90deg);color:var(--accent)}
+  .cname{font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+  .cname a{color:var(--ink);text-decoration:none}
+  .cname a:hover{color:var(--accent);text-decoration:underline}
+  .ccode{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .instr{font-weight:500;font-size:13px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}
+  .never{color:var(--faint);font-style:italic}
+  .cnum{font-variant-numeric:tabular-nums;font-size:15px;font-weight:600}
+  .cnum.zero{color:var(--faint);font-weight:400}
+  .err{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad-line);font-weight:700;font-size:12px;align-items:center;justify-content:center;cursor:help}
+  .skel{display:inline-block;width:34px;height:12px;border-radius:4px;background:linear-gradient(90deg,#eef1f5 0%,#f8f9fb 50%,#eef1f5 100%);background-size:200% 100%;animation:shim 1.1s linear infinite;vertical-align:middle}
+  .skel.w{width:110px}
+  @keyframes shim{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .faint{color:var(--faint);font-size:11.5px}
+  .mini{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .mini .bar{width:70px;height:4px}
+
+  .badge{display:inline-block;min-width:34px;text-align:center;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;border:1px solid;white-space:nowrap}
+  .badge.green{background:var(--green-bg);border-color:var(--green-line);color:var(--green)}
+  .badge.yellow{background:var(--yellow-bg);border-color:var(--yellow-line);color:var(--yellow)}
+  .badge.orange{background:var(--orange-bg);border-color:var(--orange-line);color:var(--orange)}
+  .badge.red{background:var(--red-bg);border-color:var(--red-line);color:var(--red)}
+  .badge.none{background:var(--none-bg);border-color:var(--none-line);color:var(--none);font-weight:500}
+  .badge.blue{background:var(--accent-soft);border-color:#c7d8e8;color:var(--accent)}
+
+  .cbody{padding:14px 14px 18px 56px;background:var(--surface);border-top:1px solid var(--line-soft)}
+  .stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .stat{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 11px;min-width:120px}
+  .stat .v{font-size:16px;font-weight:650;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}
+  .stat .l{font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+  .loadbox{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:12px 14px;font-size:12.5px;color:var(--muted)}
+  .loadbox .bar{margin-top:8px}
+
+  /* ---------- tool rows (level 2) ---------- */
+  .tools{background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .tgrid{display:grid;grid-template-columns:var(--tcols);align-items:center}
+  .thead{padding:0 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+  .thead > div{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:650;padding:8px 8px;white-space:nowrap}
+  .thead .r,.trow .r{text-align:right;justify-content:flex-end;display:flex}
+  .tool{border-bottom:1px solid var(--line-soft)}
+  .tool:last-child{border-bottom:0}
+  .trow{padding:0 10px;min-height:46px;cursor:pointer}
+  .trow > div{padding:7px 8px;min-width:0}
+  .trow:hover{background:var(--surface)}
+  .tool.open > .trow{background:#f2f6fa}
+  .tname{display:flex;align-items:center;gap:9px;font-weight:600}
+  .tname .ico{width:26px;height:26px;border-radius:6px;background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .tname .ico svg{width:15px;height:15px}
+  .frac{font-variant-numeric:tabular-nums;font-size:13px}
+  .frac b{font-weight:650}
+  .frac span{color:var(--faint)}
+  .tbody{padding:12px 14px 16px;border-top:1px solid var(--line-soft);background:#fbfcfd}
+
+  /* item table (level 3) */
+  .itbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+  table.itbl{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;min-width:940px}
+  table.itbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:650;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  table.itbl td{padding:8px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+  table.itbl tr:last-child td{border-bottom:0}
+  table.itbl tbody tr:hover{background:var(--surface)}
+  table.itbl .r{text-align:right}
+  .iname a{color:var(--ink);font-weight:600;text-decoration:none}
+  .iname a:hover{color:var(--accent);text-decoration:underline}
+  .iname small{display:block;color:var(--faint);font-size:11px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dt{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap;font-size:12px}
+  .dt.due{color:var(--ink);font-weight:600}
+  .cnt{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-variant-numeric:tabular-nums}
+  .cnt .bar{width:64px;height:4px}
+  .cnt .bar i{transition:none}
+  .cnt.ev .bar i{background:var(--green-mark)}
+  .xtra{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .xtra b{color:var(--ink)}
+  .src{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
+  .src svg{width:13px;height:13px}
+
+  /* timeline */
+  .tl{margin-top:14px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:12px 14px 10px}
+  .tl-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .tl-h h3{margin:0;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .tl-h p{margin:3px 0 0;font-size:12.5px;color:var(--ink);max-width:80ch}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--muted);margin:4px 0 8px}
+  .legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .legend svg{flex:0 0 auto}
+  .tl-svg{width:100%;overflow-x:auto}
+  .tl-svg svg{display:block}
+  .tl-note{font-size:11.5px;color:var(--faint);margin-top:6px}
+  .tl-empty{padding:18px;text-align:center;color:var(--faint);font-size:12.5px}
+  .tip{position:fixed;z-index:10000;pointer-events:none;background:#10151c;color:#fff;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:6px;box-shadow:0 8px 22px rgba(16,21,28,.25);max-width:380px;display:none}
+  .tip .wl{display:grid;grid-template-columns:auto auto;gap:1px 12px;margin-top:4px}
+  .has-tip{cursor:help;text-decoration:underline dotted #8a94a1;text-underline-offset:3px}
+  .has-tip:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+  .tip b{font-weight:650}
+  .tip .d{color:#b8c2cf}
+
+  .empty{padding:40px 20px;text-align:center;color:var(--faint);font-size:13px}
+  .foot{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--faint);padding:4px 2px}
+  [hidden]{display:none !important}
+  @media (max-width:720px){ .head .meta{text-align:left} .cbody{padding-left:14px} }
+  @media (prefers-reduced-motion:reduce){ *{transition:none !important;animation:none !important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <div>
+      <h1>
+        <span class="mark" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </span>
+        Instructor tool usage
+      </h1>
+      <p class="sub">How each course's Dropbox, Discussions, Quizzes and Grades are being used — what was due, what students turned in, and when the instructor evaluated it.</p>
+    </div>
+    <div class="meta">
+      <div id="whoami">Checking your session…</div>
+      <div id="versions"></div>
+    </div>
+  </div>
+
+  <div class="banner info" id="scopeNote">
+    <b>What this report covers</b>
+    Pick a term, then a department or a faculty member (or both), then optionally narrow to specific courses. Only active sections you're attached to are listed, only items students can see are counted, and only students currently enrolled on the classlist are counted — withdrawn students are left out.
+  </div>
+
+  <div id="banners"></div>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>What to scan</h2>
+      <span class="hint" id="mineCount" style="margin:0">Reading your courses…</span>
+    </div>
+    <div class="card-b">
+      <div class="row">
+        <div class="col">
+          <div class="field">
+            <label class="lab" for="termBtn"><span class="step">1</span>Term</label>
+            <div class="picker">
+              <button type="button" class="picker-btn" id="termBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="termBtnLabel">Loading terms…</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <div class="picks" id="termPicks"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="field">
+            <label class="lab" for="deptBtn"><span class="step">2</span>Department</label>
+            <div class="picker">
+              <button type="button" class="picker-btn" id="deptBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="deptBtnLabel">Pick a term first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <div class="picks" id="deptPicks"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="field">
+            <label class="lab" for="courseBtn"><span class="step">3</span>Courses <span class="faint" style="font-weight:400">(optional)</span></label>
+            <div class="picker">
+              <button type="button" class="picker-btn" id="courseBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="courseBtnLabel">Pick a department first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <div class="picks" id="coursePicks"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="field">
+            <label class="lab" for="facBtn"><span class="step">4</span>Faculty <span class="faint" style="font-weight:400">(optional)</span></label>
+            <div class="picker">
+              <button type="button" class="picker-btn" id="facBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="facBtnLabel">Pick a term first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <div class="picks" id="facPicks"></div>
+            <div class="hint" id="facHint"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <div class="col" style="flex:0 1 320px">
+          <div class="field">
+            <label class="lab" for="speed">Speed</label>
+            <select class="sel" id="speed">
+              <option value="3">Gentle — 3 requests at a time</option>
+              <option value="6" selected>Normal — 6 at a time</option>
+              <option value="12">Fast — 12 at a time</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="runBtn" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Display courses
+        </button>
+        <button class="btn btn-ghost" id="refetchBtn" hidden>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Re-scan from Brightspace
+        </button>
+        <button class="btn btn-ghost" id="retryBtn" hidden>Reload my course list</button>
+        <button class="btn btn-ghost" id="cancelBtn" hidden>Stop</button>
+        <span class="hint" id="runHint" style="margin:0"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="progCard" hidden>
+    <div class="card-b">
+      <div class="prog-line"><span id="scanMsg">Starting…</span><span id="scanCount"></span></div>
+      <div class="bar" id="scanBarWrap"><i id="scanBar"></i></div>
+      <div class="prog-sub"><span id="scanRate"></span><span id="scanCalls"></span></div>
+      <div id="creditRow">
+        <div class="credit-line"><span>API credits remaining</span><span id="creditTxt">—</span></div>
+        <div class="bar credit" id="creditBar"><i id="creditFill" style="width:100%"></i></div>
+      </div>
+      <div class="credit-line" id="creditNone" hidden>
+        <span>This tenant doesn't report an API quota — the scan only eases off if Brightspace pushes back.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="resCard" hidden>
+    <div class="card-h">
+      <h2>Courses</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input class="search" id="search" type="search" placeholder="Filter by course, code or instructor…">
+        <button class="btn btn-ghost btn-sm" id="allBtn" title="Reads submissions, posts, attempts and grades for every course listed, so the export has everything">Load all details</button>
+        <button class="btn btn-ghost btn-sm" id="collapseBtn">Collapse all</button>
+        <button class="btn btn-ghost btn-sm" id="csvBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          CSV
+        </button>
+        <button class="btn btn-ghost btn-sm" id="xlsxBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Excel
+        </button>
+      </div>
+    </div>
+    <div class="card-b" style="padding-bottom:0">
+      <div class="tiles" id="tiles"></div>
+    </div>
+    <div class="clist-wrap">
+      <div class="clist">
+        <div class="grid chead">
+          <div></div>
+          <div>Course</div>
+          <div>Instructor</div>
+          <div class="r">Dropbox</div>
+          <div class="r">Discussions</div>
+          <div class="r">Quizzes</div>
+          <div class="r">Grade items</div>
+          <div class="r" title="Median time from the due date (or the student's submission, if later) to the instructor's grade or feedback">Feedback time</div>
+        </div>
+        <div id="courses"></div>
+        <div class="empty" id="emptyRow" hidden>Nothing matches that filter.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span id="footLeft"></span>
+    <span id="footRight"></span>
+  </div>
+</div>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+/* =====================================================================
+   Instructor Tool Usage — self-contained Brightspace page.
+   Session-authenticated (no keys, no ID/Key signing).
+
+   Same chassis as Instructor Last Access / Course Template Audit: one
+   path only — the signed-in account's own enrollments, read once and
+   grouped into terms and departments. Nothing under /orgstructure/.
+
+   Three levels of loading, so a whole department stays cheap:
+     Display courses  -> per course: roster + the four tool lists (counts)
+     Open a course    -> per item: submissions, posts, attempts, grades
+     Open a tool      -> per item: grade event logs (who graded, when),
+                         or the tool's own learner page when an item has
+                         no grade item, for the due-vs-feedback timeline
+   ===================================================================== */
+
+const CONFIG = {
+  courseOfferingTypeId: 3,
+  fallbackVersions:     { lp:'1.52', le:'1.86' },
+
+  /* Classlist roles. Matched exactly (case-insensitive) against the role name.
+     EDIT to match your org's role names. */
+  instructorRoles: ['Instructor', 'Faculty'],
+  studentRoles:    ['Student', 'Learner'],
+
+  /* "Modified By" names in a grade event log that are Brightspace itself
+     (auto-zeros at the due date, etc.), not a person. */
+  systemUsers: ['D2LSupport'],
+
+  /* Grade item types counted as grade items (categories and calculated /
+     final grades are left out). */
+  gradeTypes: ['Numeric', 'PassFail', 'SelectBox', 'Text'],
+
+  /* Feedback time = days from the due date (or the student's own submission,
+     if later) to the instructor's first grade or feedback for that student. */
+  turnaround: [
+    { key:'green',  label:'Within 3 days',  test:d => d <= 3  },
+    { key:'yellow', label:'4 – 7 days',     test:d => d <= 7  },
+    { key:'orange', label:'8 – 14 days',    test:d => d <= 14 },
+    { key:'red',    label:'Over 14 days',   test:() => true   }
+  ],
+
+  timeZone:         Intl.DateTimeFormat().resolvedOptions().timeZone,   // the viewer's own time zone
+  concurrency:      6,      // requests in flight at once (Speed menu)
+  loadConcurrency:  12,     // course-detail reads during the opening load
+  minConcurrency:   2,
+  maxConcurrency:   16,
+  maxHtmlPages:     40,     // safety cap when walking a paged Brightspace page
+  lowCredits:       15,
+  maxRetries:       5,
+  requestTimeoutMs: 30000,
+  cacheMinutes:     10,     // the opening course list is kept this long (this browser tab only)
+  demoMode:         'auto', // 'auto' | 'on' | 'off'
+  debug:            false
+};
+
+const ORIGIN = location.origin;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dbg = (...a) => { if (CONFIG.debug && window.console) console.log('[Tool Usage]', ...a); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const DAY = 86400000;
+const NO_ID = '0';
+const lc = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
+const ROLE_FAC = new Set(CONFIG.instructorRoles.map(lc));
+const ROLE_STU = new Set(CONFIG.studentRoles.map(lc));
+const SYS_USERS = new Set(CONFIG.systemUsers.map(lc));
+
+const state = {
+  demo: false,
+  versions: { lp:null, le:null }, vsource:{},
+  selfId:'', selfName:'',
+  mine: null,          // active course records { id, name, code, termId, termName, deptId, deptName }
+  unread: 0, inactive: 0,
+  reports: new Map(),
+  rosters: new Map(),  // course id -> { students, faculty } (shared by the Faculty filter and the scan)
+  rosterJob: null,  // course id -> report (kept across Display clicks)
+  shown: [],           // reports currently listed
+  search: '',
+  running: false, cancelled: false,
+  t0: 0, stats: { total:0, done:0 }, phase:''
+};
+
+/* ======================= NETWORK: parallel + adaptive ======================= */
+const net = { n:CONFIG.concurrency, gate:0, streak:0, inflight:0, peak:0, calls:0, quota:'unknown', limit:null, remaining:null };
+
+/* Every request takes a slot, so nested pools (courses -> items) never exceed
+   the Speed setting. */
+const slots = { active:0, q:[] };
+function acquire() {
+  return new Promise(res => {
+    const go = () => { if (slots.active < net.n) { slots.active++; res(); return true; } return false; };
+    if (!go()) slots.q.push(go);
+  });
+}
+function release() {
+  slots.active--;
+  while (slots.q.length && slots.active < net.n) { const nx = slots.q.shift(); if (!nx()) { slots.q.unshift(nx); break; } }
+}
+
+class ApiError extends Error { constructor(status, msg, path) { super(msg); this.status = status; this.path = path; } }
+
+async function rlFetch(url, init) {
+  for (let attempt = 0; ; attempt++) {
+    const wait = net.gate - Date.now();
+    if (wait > 0) await sleep(wait);
+
+    await acquire();
+    net.inflight++; net.calls++;
+    if (net.inflight > net.peak) net.peak = net.inflight;
+
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, CONFIG.requestTimeoutMs) : null;
+
+    let res = null, err = null;
+    try {
+      const opts = Object.assign({ credentials:'same-origin', headers:{ Accept:'application/json' } }, init || {});
+      if (ctrl) opts.signal = ctrl.signal;
+      res = await fetch(url, opts);
+    } catch (e) { err = e; }
+    finally { if (timer) clearTimeout(timer); net.inflight--; release(); }
+
+    if (err) {
+      if (attempt >= CONFIG.maxRetries) {
+        throw new ApiError(0, (err.name === 'AbortError' ? 'request timed out' : 'network error') + ' — Brightspace didn\'t respond', url);
+      }
+      net.streak = 0;
+      await sleep(Math.min(8000, 600 * Math.pow(2, attempt)));
+      if (attempt >= 1) note('Brightspace is slow to respond — retrying…');
+      continue;
+    }
+
+    readCredits(res);
+
+    if (res.status !== 429) {
+      if (++net.streak >= 40 && net.n < CONFIG.maxConcurrency) { net.n++; net.streak = 0; }
+      return res;
+    }
+    if (attempt >= CONFIG.maxRetries) return res;
+
+    const ra = Number(res.headers.get('Retry-After'));
+    const pause = (Number.isFinite(ra) && ra > 0) ? ra * 1000 : Math.min(8000, 500 * Math.pow(2, attempt));
+    net.gate = Math.max(net.gate, Date.now() + pause);
+    net.n = Math.max(CONFIG.minConcurrency, Math.floor(net.n / 2));
+    net.streak = 0;
+    note('Brightspace is rate limiting — easing back to ' + net.n + ' at a time…');
+  }
+}
+
+/* Session calls often carry no quota header, and some tenants stamp a
+   placeholder zero. A genuinely exhausted quota answers 429, not 200. */
+function quotaAbsent() {
+  if (net.quota === 'absent') return;
+  const spurious = net.quota === 'unknown';
+  net.quota = 'absent'; net.remaining = null; net.limit = null;
+  if (spurious) net.gate = 0;
+  $('creditRow').hidden = true;
+  $('creditNone').hidden = false;
+}
+function readCredits(res) {
+  const raw = res.headers.get('X-Rate-Limit-Remaining');
+  const rem = (raw == null || String(raw).trim() === '') ? NaN : Number(raw);
+  if (!Number.isFinite(rem) || (rem <= 0 && res.status !== 429)) { quotaAbsent(); return; }
+  if (net.quota !== 'live') { net.quota = 'live'; $('creditRow').hidden = false; $('creditNone').hidden = true; }
+  net.remaining = rem;
+  const lim = Number(res.headers.get('X-Rate-Limit-Limit'));
+  if (Number.isFinite(lim) && lim > 0) net.limit = lim;
+  if (rem <= CONFIG.lowCredits) {
+    const rst = Number(res.headers.get('X-Rate-Limit-Reset'));
+    let until = Date.now() + 3000;
+    if (Number.isFinite(rst) && rst > 0) until = rst > 1e9 ? rst * 1000 : Date.now() + rst * 1000;
+    net.gate = Math.max(net.gate, Math.min(until, Date.now() + 65000));
+    note('Only ' + rem + ' API credits left — waiting for the reset…');
+  }
+  const lm = net.limit || Math.max(rem, 1);
+  const pct = Math.max(0, Math.min(100, (rem / lm) * 100));
+  $('creditFill').style.width = pct + '%';
+  $('creditTxt').textContent = rem + (net.limit ? ' / ' + net.limit : '');
+  const bar = $('creditBar');
+  bar.classList.toggle('low',  pct <= 30 && pct > 10);
+  bar.classList.toggle('crit', pct <= 10);
+}
+
+async function getJSON(path, o) {
+  o = o || {};
+  if (state.demo) return demoJSON(path);
+  const url = /^https?:/i.test(path) ? path : ORIGIN + path;
+  const res = await rlFetch(url);
+  if (res.status === 404 && 'ok404' in o) return o.ok404;
+  if (!res.ok) {
+    let body = '';
+    try { body = (await res.text()).slice(0, 160); } catch (e) {}
+    throw new ApiError(res.status, res.status + ' ' + res.statusText + (body ? ' — ' + body : ''), path);
+  }
+  const text = await res.text();
+  if (!text.trim()) return ('ok404' in o) ? o.ok404 : null;
+  return JSON.parse(text);
+}
+
+async function getHTML(path, o) {
+  o = o || {};
+  if (state.demo) return demoHTML(path);
+  const url = /^https?:/i.test(path) ? path : ORIGIN + path;
+  const res = await rlFetch(url, { headers:{ Accept:'text/html,application/xhtml+xml' } });
+  if (res.status === 404 && 'ok404' in o) return o.ok404;
+  if (!res.ok) throw new ApiError(res.status, res.status + ' ' + res.statusText, path);
+  return await res.text();
+}
+
+/* Walks any D2L list shape: PagedResultSet (Items + bookmark), ObjectListPage
+   (Objects + Next) or a plain array. onPage(count) -> false stops early. */
+async function getList(path, onPage) {
+  const out = [];
+  let url = path, guard = 0;
+  while (url && guard++ < 400) {
+    const data = await getJSON(url);
+    if (data == null) break;
+    if (Array.isArray(data)) { out.push(...data); break; }
+    if (Array.isArray(data.Items)) {
+      out.push(...data.Items);
+      const pi = data.PagingInfo || {};
+      url = (pi.HasMoreItems && pi.Bookmark) ? path + (path.indexOf('?') >= 0 ? '&' : '?') + 'bookmark=' + encodeURIComponent(pi.Bookmark) : null;
+    } else if (Array.isArray(data.Objects)) {
+      out.push(...data.Objects);
+      url = data.Next || null;
+    } else break;
+    if (onPage && onPage(out.length) === false) break;
+  }
+  return out;
+}
+
+/* Runs fn over items with a soft cap; the request slots do the real limiting. */
+function mapPool(items, fn, isCancelled, cap) {
+  cap = cap || Math.max(4, net.n * 2);
+  isCancelled = isCancelled || (() => false);
+  return new Promise(resolve => {
+    let i = 0, active = 0, done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    const pump = () => {
+      if (isCancelled()) { if (active === 0) finish(); return; }
+      while (active < cap && i < items.length) {
+        const item = items[i++];
+        active++;
+        Promise.resolve().then(() => fn(item)).catch(e => dbg('task failed', e && e.message)).then(() => { active--; pump(); });
+      }
+      if (active === 0 && i >= items.length) finish();
+    };
+    if (!items.length) finish(); else pump();
+  });
+}
+
+/* ------------------------------ VERSIONS ------------------------------ */
+async function resolveVersions() {
+  const found = {}, source = {};
+  let list = null;
+  try { list = await getJSON('/d2l/api/versions/'); } catch (e) { dbg('/d2l/api/versions/ unavailable', e.message); }
+  for (const key of ['lp', 'le']) {
+    let v = null;
+    if (Array.isArray(list)) {
+      const hit = list.find(x => x && String(x.ProductCode || '').toLowerCase() === key);
+      if (hit) v = hit.LatestVersion || hit.Version || null;
+    }
+    if (v) { found[key] = v; source[key] = 'tenant'; continue; }
+    try {
+      const p = await getJSON('/d2l/api/' + key + '/versions/');
+      v = p && (p.LatestVersion || p.Version || (Array.isArray(p) && p[0] && p[0].LatestVersion));
+    } catch (e) {}
+    if (v) { found[key] = v; source[key] = 'product'; }
+    else   { found[key] = CONFIG.fallbackVersions[key]; source[key] = 'fallback'; }
+  }
+  state.versions = found; state.vsource = source;
+}
+function paintVersions() {
+  const v = state.versions, s = state.vsource;
+  const tag = k => v[k] + (s[k] === 'fallback' ? '*' : '');
+  $('versions').innerHTML = 'API <code>LP ' + esc(tag('lp')) + ' · LE ' + esc(tag('le')) + '</code>';
+}
+const LP = () => state.versions.lp;
+const LE = () => state.versions.le;
+
+/* ============================ DATES ============================ */
+const toDate = v => { if (!v) return null; const d = v instanceof Date ? v : new Date(v); return isNaN(d) ? null : d; };
+const DT_PARTS = new Intl.DateTimeFormat('en-US', { timeZone:CONFIG.timeZone, month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', hour12:true });
+const D_SHORT  = new Intl.DateTimeFormat('en-US', { timeZone:CONFIG.timeZone, month:'short', day:'numeric' });
+function fmtDT(v) {
+  const d = toDate(v); if (!d) return '';
+  const p = DT_PARTS.formatToParts(d).reduce((o, x) => (o[x.type] = x.value, o), {});
+  return p.month + ' ' + p.day + ', ' + p.year + ' ' + p.hour + ':' + p.minute + ' ' + p.dayPeriod;
+}
+function fmtD(v) { const d = toDate(v); return d ? D_SHORT.format(d) : ''; }
+function fmtDays(d) { if (d == null) return '—'; if (d < 1) return 'under 1 day'; const n = Math.round(d); return n + ' day' + (n === 1 ? '' : 's'); }
+function shortDays(d) { if (d == null) return '—'; if (d < 1) return '<1d'; return Math.round(d) + 'd'; }
+function median(a) {
+  const v = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y);
+  if (!v.length) return null;
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+function turnKey(d) { if (d == null) return 'none'; for (const b of CONFIG.turnaround) if (b.test(d)) return b.key; return 'red'; }
+function turnLabel(k) { const b = CONFIG.turnaround.find(x => x.key === k); return b ? b.label : ''; }
+function fmtSecs(s) { s = Math.round(s); if (s < 60) return s + 's'; const m = Math.floor(s / 60); return m + 'm ' + String(s % 60).padStart(2, '0') + 's'; }
+
+/* Matches "Sep 21, 2026 7:35 AM" and tolerant variants (full month, 24-hour). */
+const MON = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
+const DATE_SRC = '([A-Za-z]{3,9})\\.?\\s+(\\d{1,2}),\\s+(\\d{4})(?:[\\s,]+(?:at\\s+)?(\\d{1,2}):(\\d{2})(?:\\s*([AaPp])\\.?[Mm]\\.?)?)?';
+const DATE_RE = new RegExp(DATE_SRC);
+function dateFromMatch(m, off) {
+  off = off || 1;
+  const mo = MON[String(m[off]).slice(0, 3).toLowerCase()];
+  if (mo == null) return null;
+  let h = 0, min = 0;
+  if (m[off + 3] != null) {
+    const hh = Number(m[off + 3]); min = Number(m[off + 4]);
+    if (m[off + 5]) { h = hh % 12; if (/p/i.test(m[off + 5])) h += 12; } else h = hh;
+  }
+  const d = new Date(Number(m[off + 2]), mo, Number(m[off + 1]), h, min);
+  return isNaN(d) ? null : d;
+}
+function parseDate(str) { const m = String(str || '').match(DATE_RE); return m ? dateFromMatch(m, 1) : null; }
+
+/* ============================ YOUR COURSES ============================ */
+const CACHE_KEY = 'd2lToolUsage.v1';
+function cacheRead() { try { return JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
+function cacheWrite(v) { try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(v)); } catch (e) {} }
+
+function normalizeOUs(list, typeFilter) {
+  const seen = new Map();
+  for (const o of (list || [])) {
+    const src = o && o.OrgUnit ? o.OrgUnit : o;
+    if (!src) continue;
+    if (typeFilter != null && src.Type && Number(src.Type.Id) !== Number(typeFilter)) continue;
+    const id = String(src.Identifier != null ? src.Identifier : src.Id);
+    if (!id || seen.has(id)) continue;
+    seen.set(id, { id, name: String(src.Name || '').trim() });
+  }
+  return [...seen.values()];
+}
+
+async function loadMine(force) {
+  if (state.mine && !force) return state.mine;
+
+  if (!force && !state.demo) {
+    const c = cacheRead();
+    if (c && c.userId === state.selfId && c.mine && Date.now() - (c.savedAt || 0) < CONFIG.cacheMinutes * 60000) {
+      state.unread = c.unread || 0; state.inactive = c.inactive || 0;
+      state.mine = c.mine;
+      return state.mine;
+    }
+  }
+
+  state.cancelled = false; state.running = true;
+  state.t0 = Date.now(); state.stats.total = 0; state.stats.done = 0; net.calls = 0;
+  net.n = Math.max(Number($('speed').value) || CONFIG.concurrency, CONFIG.loadConcurrency);
+  $('progCard').hidden = false; $('cancelBtn').hidden = false;
+  $('scanBarWrap').classList.add('indet');
+  setScan('Finding the courses you\'re enrolled in…');
+
+  const raw = await getList('/d2l/api/lp/' + LP() + '/enrollments/myenrollments/?orgUnitTypeId=' + CONFIG.courseOfferingTypeId + '&isActive=true',
+    n => { $('scanCount').innerHTML = '<b>' + n.toLocaleString() + '</b> found'; $('mineCount').textContent = 'Reading your courses… ' + n.toLocaleString() + ' found'; return !state.cancelled; });
+  const stubs = normalizeOUs(raw, CONFIG.courseOfferingTypeId);
+  $('scanBarWrap').classList.remove('indet');
+
+  state.stats.total = stubs.length; state.t0 = Date.now();
+  setScan('Reading your course list to find its terms and departments…');
+
+  const out = [];
+  let unread = 0, inactive = 0;
+  await mapPool(stubs, async st => {
+    try {
+      const co = await getJSON('/d2l/api/lp/' + LP() + '/courses/' + st.id, { ok404:null });
+      if (!co) unread++;
+      else if (co.IsActive === false) inactive++;
+      else {
+        const s = co.Semester, d = co.Department;
+        const sid = s && (s.Identifier != null ? s.Identifier : s.Id);
+        const did = d && (d.Identifier != null ? d.Identifier : d.Id);
+        out.push({
+          id:       String(co.Identifier),
+          name:     String(co.Name || st.name || ''),
+          code:     String(co.Code || ''),
+          termId:   sid ? String(sid) : NO_ID,
+          termName: sid ? (String((s && s.Name) || '').trim() || 'Term ' + sid) : 'No term',
+          deptId:   did ? String(did) : NO_ID,
+          deptName: did ? (String((d && d.Name) || '').trim() || 'Department ' + did) : 'No department'
+        });
+      }
+    } catch (e) { unread++; dbg('course read failed', st.id, e.message); }
+    bump();
+  }, () => state.cancelled, CONFIG.loadConcurrency * 2);
+
+  state.unread = unread; state.inactive = inactive;
+  state.running = false;
+  $('progCard').hidden = true; $('cancelBtn').hidden = true;
+  net.n = Number($('speed').value) || CONFIG.concurrency;
+
+  if (state.cancelled) return null;
+  state.mine = out;
+  if (!state.demo) cacheWrite({ userId: state.selfId, savedAt: Date.now(), mine: out, unread, inactive });
+  return out;
+}
+
+/* ============================ PICKERS ============================ */
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base', numeric:true });
+const numId = x => Number(x) || 0;
+
+function termOptions() {
+  const m = new Map();
+  for (const c of state.mine || []) {
+    if (!m.has(c.termId)) m.set(c.termId, { id:c.termId, name:c.termName, n:0 });
+    m.get(c.termId).n++;
+  }
+  return [...m.values()].sort((a, b) => numId(b.id) - numId(a.id));   // newest first
+}
+function deptOptions() {
+  const terms = P.term.picked;
+  const m = new Map();
+  for (const c of state.mine || []) {
+    if (!terms.has(c.termId)) continue;
+    if (!m.has(c.deptId)) m.set(c.deptId, { id:c.deptId, name:c.deptName, n:0 });
+    m.get(c.deptId).n++;
+  }
+  return [...m.values()].sort(byName);
+}
+function courseRecords() {
+  const terms = P.term.picked, depts = P.dept.picked, fac = P.fac ? P.fac.picked : new Set();
+  return (state.mine || []).filter(c => terms.has(c.termId) && (!depts.size || depts.has(c.deptId)) && (!fac.size || teaches(c, fac))).sort(byName);
+}
+
+/* ---------- faculty (read from each course's roster, on demand) ---------- */
+const facKey = f => f.id ? 'u' + f.id : 'n:' + lc(f.name);
+const teaches = (c, keys) => { const ro = state.rosters.get(c.id); return !!ro && ro.faculty.some(f => keys.has(facKey(f))); };
+const lastName = n => String(n || '').trim().split(/\s+/).pop().toLowerCase();
+function facultyScope() {
+  const t = P.term.picked, d = P.dept.picked;
+  return (state.mine || []).filter(c => t.has(c.termId) && (!d.size || d.has(c.deptId)));
+}
+function facultyOptions() {
+  const m = new Map();
+  for (const c of facultyScope()) {
+    const ro = state.rosters.get(c.id);
+    if (!ro) continue;
+    for (const f of ro.faculty) {
+      const k = facKey(f);
+      if (!m.has(k)) m.set(k, { id:k, name:f.name, n:0, depts:new Set() });
+      const o = m.get(k); o.n++; o.depts.add(c.deptName);
+    }
+  }
+  return [...m.values()].map(o => ({ id:o.id, name:o.name, n:o.n, sub:[...o.depts].sort().join(' · ') }))
+    .sort((a, b) => lastName(a.name).localeCompare(lastName(b.name)) || byName(a, b));
+}
+const rosterFail = new Map();
+let rosterPaint = 0;
+function paintRosterProg(force) {
+  const now = Date.now();
+  if (!force && now - rosterPaint < 300) return;
+  rosterPaint = now;
+  const j = state.rosterJob;
+  const fails = facultyScope().filter(c => rosterFail.has(c.id)).length;
+  $('facHint').textContent = j ? 'Reading faculty from the classlists… ' + j.done + ' / ' + j.total + ' courses'
+    : fails ? fails + ' classlist' + (fails === 1 ? '' : 's') + ' couldn\'t be read, so those courses can\'t be matched to faculty.' : '';
+  if (openP === P.fac || openP === P.course) renderOptions(openP);
+}
+async function ensureRosters(list) {
+  if (state.rosterJob) { await state.rosterJob.promise; }
+  const need = list.filter(c => !state.rosters.has(c.id) && !rosterFail.has(c.id));
+  if (!need.length) return;
+  const job = { done:0, total:need.length };
+  state.rosterJob = job;
+  paintRosterProg(true);
+  job.promise = mapPool(need, async c => {
+    try { state.rosters.set(c.id, await getRoster(c.id)); }
+    catch (e) { rosterFail.set(c.id, e.message || String(e)); }
+    job.done++;
+    paintRosterProg(false);
+  });
+  await job.promise;
+  state.rosterJob = null;
+  paintRosterProg(true);
+  cascade();
+}
+function courseOptions() {
+  const multiTerm = P.term.picked.size > 1;
+  return courseRecords().map(c => ({ id:c.id, name:c.name, sub:c.code + (multiTerm ? ' · ' + c.termName : '') }));
+}
+
+const P = {};
+let openP = null;
+
+function makePicker(key, cfg) {
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-multiselectable', 'true');
+  menu.innerHTML =
+    '<div class="menu-top"><input type="search" placeholder="' + esc(cfg.search) + '" autocomplete="off">' +
+    '<button type="button" data-a="all">All</button><button type="button" data-a="none">None</button></div>' +
+    '<div class="menu-status" hidden></div><div class="menu-list"></div>' +
+    '<div class="menu-foot"><span>None selected</span><button type="button" data-a="done">Done</button></div>';
+  document.body.appendChild(menu);
+
+  const p = {
+    key, cfg, menu,
+    btn: $(cfg.btn), label: $(cfg.label), picksEl: $(cfg.picks),
+    input: menu.querySelector('input'), status: menu.querySelector('.menu-status'), list: menu.querySelector('.menu-list'), count: menu.querySelector('.menu-foot span'),
+    picked: new Set(), cursor: -1
+  };
+  p.btn.onclick = e => { e.stopPropagation(); openPicker(p, openP !== p); };
+  p.input.oninput = () => { p.cursor = -1; renderOptions(p); };
+  menu.addEventListener('click', e => e.stopPropagation());
+  menu.querySelector('[data-a="all"]').onclick = () => { visibleOpts(p).forEach(o => p.picked.add(o.id)); renderOptions(p); changed(p); };
+  menu.querySelector('[data-a="none"]').onclick = () => { p.picked.clear(); renderOptions(p); changed(p); };
+  menu.querySelector('[data-a="done"]').onclick = () => { openPicker(p, false); p.btn.focus(); };
+  P[key] = p;
+  return p;
+}
+function visibleOpts(p) {
+  const q = p.input.value.trim().toLowerCase();
+  return p.cfg.options().filter(o => !q || o.name.toLowerCase().includes(q) || String(o.sub || '').toLowerCase().includes(q));
+}
+function placeMenu(p) {
+  const b = p.btn.getBoundingClientRect();
+  const m = p.menu;
+  const w = Math.max(300, b.width);
+  m.style.left  = Math.max(6, Math.min(b.left, window.innerWidth - w - 6)) + 'px';
+  m.style.width = w + 'px';
+  const below = window.innerHeight - b.bottom;
+  if (below < 260 && b.top > below) { m.style.top = ''; m.style.bottom = (window.innerHeight - b.top + 4) + 'px'; }
+  else { m.style.bottom = ''; m.style.top = (b.bottom + 4) + 'px'; }
+}
+function openPicker(p, on) {
+  if (openP && openP !== p) openPicker(openP, false);
+  p.menu.dataset.open = on ? '1' : '0';
+  p.btn.setAttribute('aria-expanded', String(!!on));
+  if (on) {
+    openP = p;
+    placeMenu(p);
+    p.input.value = ''; p.cursor = -1;
+    renderOptions(p);                  // live: rebuilt from the current term / department every time it opens
+    p.input.focus();
+    if (p === P.fac || (p === P.course && P.fac.picked.size)) ensureRosters(facultyScope());
+  } else if (openP === p) openP = null;
+}
+function renderOptions(p) {
+  const list = visibleOpts(p);
+  const st = p.cfg.status ? p.cfg.status() : '';
+  p.status.hidden = !st; p.status.textContent = st;
+  const keepScroll = p.list.scrollTop;
+  if (!list.length) { p.list.innerHTML = '<div class="menu-empty">' + esc(st ? 'Reading faculty…' : p.cfg.empty) + '</div>'; }
+  else {
+    p.list.innerHTML = list.map((o, i) =>
+      '<div class="opt" role="option" data-id="' + esc(o.id) + '" data-i="' + i + '" aria-selected="' + p.picked.has(o.id) + '">' +
+        '<span class="box"></span><span class="nm">' + esc(o.name) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' +
+        (o.n != null ? '<span class="id">' + o.n + (o.n === 1 ? ' course' : ' courses') + '</span>' : '') +
+      '</div>').join('');
+    [...p.list.querySelectorAll('.opt')].forEach(el => {
+      el.onclick = () => togglePick(p, el.dataset.id);
+      el.onmouseenter = () => { p.cursor = Number(el.dataset.i); paintCursor(p); };
+    });
+  }
+  p.list.scrollTop = keepScroll;
+  paintCursor(p);
+  p.count.textContent = p.picked.size ? p.picked.size + ' selected' : 'None selected';
+}
+function paintCursor(p) { [...p.list.querySelectorAll('.opt')].forEach(el => el.classList.toggle('cursor', Number(el.dataset.i) === p.cursor)); }
+function togglePick(p, id) {
+  if (p.picked.has(id)) p.picked.delete(id); else p.picked.add(id);
+  const el = p.list.querySelector('.opt[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+  if (el) el.setAttribute('aria-selected', String(p.picked.has(id)));
+  p.count.textContent = p.picked.size ? p.picked.size + ' selected' : 'None selected';
+  changed(p);
+}
+function changed() { cascade(); }
+
+/* Keeps term -> department -> course consistent: a choice that no longer
+   exists under the parent selection is dropped. */
+function cascade() {
+  if (!P.term) return;
+  const prune = (p, opts) => { const ok = new Set(opts.map(o => o.id)); [...p.picked].forEach(id => { if (!ok.has(id)) p.picked.delete(id); }); return opts; };
+  const tOpts = prune(P.term, state.mine ? termOptions() : []);
+  const dOpts = prune(P.dept, deptOptions());
+  const fOpts = state.rosterJob ? facultyOptions() : prune(P.fac, facultyOptions());   // never drop a pick while classlists are still arriving
+  const cOpts = state.rosterJob ? courseOptions() : prune(P.course, courseOptions());
+  const hasT = P.term.picked.size > 0, hasD = P.dept.picked.size > 0, hasF = P.fac.picked.size > 0;
+
+  P.term.btn.disabled   = !tOpts.length;
+  P.dept.btn.disabled   = !hasT || !dOpts.length;
+  P.fac.btn.disabled    = !hasT;
+  P.course.btn.disabled = !(hasD || hasF);
+
+  const lbl = (p, opts, none, plural) => {
+    const picked = opts.filter(o => p.picked.has(o.id));
+    p.label.textContent = !picked.length ? none : picked.length === 1 ? picked[0].name : picked.length + ' ' + plural + ' selected';
+  };
+  if (state.mine) lbl(P.term, tOpts, 'Select a term…', 'terms');
+  if (!hasT) P.dept.label.textContent = 'Pick a term first';
+  else if (!dOpts.length) P.dept.label.textContent = 'No departments in that term';
+  else lbl(P.dept, dOpts, hasF ? 'Any department' : 'Select a department…', 'departments');
+  if (!hasT) P.fac.label.textContent = 'Pick a term first';
+  else lbl(P.fac, fOpts, 'Any faculty', 'faculty');
+  if (!(hasD || hasF)) P.course.label.textContent = 'Pick a department or faculty first';
+  else lbl(P.course, cOpts, 'All ' + cOpts.length + ' course' + (cOpts.length === 1 ? '' : 's') + (hasF ? ' they teach' : ' in the department'), 'courses');
+
+  renderChips(P.term, tOpts); renderChips(P.dept, dOpts); renderChips(P.fac, fOpts); renderChips(P.course, cOpts);
+
+  const ready = hasT && (hasD || hasF);
+  $('runBtn').disabled = state.running || !ready;
+  if (!state.running) {
+    const n = targetCourses().length;
+    $('runHint').textContent = !ready ? '' : (hasF && state.rosterJob) ? 'Matching courses to faculty…' : n + ' course' + (n === 1 ? '' : 's') + ' will be listed.';
+  }
+}
+function renderChips(p, opts) {
+  const picked = opts.filter(o => p.picked.has(o.id));
+  const MAX = 8;
+  p.picksEl.innerHTML = picked.slice(0, MAX).map(o =>
+    '<span class="pick" title="' + esc(o.name) + '"><span>' + esc(o.name) + '</span><button type="button" data-id="' + esc(o.id) + '" aria-label="Remove ' + esc(o.name) + '">&times;</button></span>').join('') +
+    (picked.length > MAX ? '<span class="pick more">+' + (picked.length - MAX) + ' more</span>' : '');
+  [...p.picksEl.querySelectorAll('button')].forEach(b => b.onclick = e => { e.stopPropagation(); togglePick(p, b.dataset.id); });
+}
+function targetCourses() {
+  const recs = courseRecords();
+  return P.course.picked.size ? recs.filter(c => P.course.picked.has(c.id)) : recs;
+}
+
+/* ============================ REPORT MODEL ============================ */
+const TOOLS = [
+  { key:'dropbox',    name:'Dropbox',     icon:'dropbox',    extra:'Awaiting evaluation' },
+  { key:'discussion', name:'Discussions', icon:'discussion', extra:'Instructor replies' },
+  { key:'quiz',       name:'Quizzes',     icon:'quiz',       extra:'Attempts' },
+  { key:'grades',     name:'Grades',      icon:'grades',     extra:'Source' }
+];
+const ICONS = {
+  dropbox:    '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M18 12v5a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1v-5a1 1 0 0 1 2 0v4h14v-4a1 1 0 0 1 2 0z"/><path fill="currentColor" d="M13.85 3.15l-2.99-3A.507.507 0 0 0 10.5 0H5.4A1.417 1.417 0 0 0 4 1.43v11.14A1.417 1.417 0 0 0 5.4 14h7.2a1.417 1.417 0 0 0 1.4-1.43V3.5a.47.47 0 0 0-.15-.35zM7 2h1a1 1 0 0 1 0 2H7a1 1 0 0 1 0-2zm4 10H7a1 1 0 0 1 0-2h4a1 1 0 0 1 0 2zm0-4H7a1 1 0 0 1 0-2h4a1 1 0 0 1 0 2z"/></svg>',
+  discussion: '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M12 8v5a2.006 2.006 0 0 1-2 2H6l-2.29 2.71A1.007 1.007 0 0 1 3 18a.84.84 0 0 1-.38-.08A.987.987 0 0 1 2 17v-2a1.5 1.5 0 0 1-.37-.04 1.98 1.98 0 0 1-1.59-1.59A1.5 1.5 0 0 1 0 13V8a1.5 1.5 0 0 1 .04-.37 1.98 1.98 0 0 1 1.59-1.59A1.5 1.5 0 0 1 2 6h8a2.006 2.006 0 0 1 2 2z"/><path fill="currentColor" d="M16 0H8a1.5 1.5 0 0 0-.37.04 1.98 1.98 0 0 0-1.59 1.59A1.5 1.5 0 0 0 6 2v2h4a4 4 0 0 1 4 4v1h2a2.006 2.006 0 0 0 2-2V2a2.006 2.006 0 0 0-2-2z"/></svg>',
+  quiz:       '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M14.6 0H3.4A1.417 1.417 0 0 0 2 1.43v15.14A1.417 1.417 0 0 0 3.4 18h11.2a1.417 1.417 0 0 0 1.4-1.43V1.43A1.417 1.417 0 0 0 14.6 0zM9 16a1 1 0 1 1 1-1 1 1 0 0 1-1 1zm1-6.13V12a1 1 0 0 1-2 0V9a1 1 0 0 1 1-1 2 2 0 1 0-2-2 1 1 0 0 1-2 0 4 4 0 1 1 5 3.87z"/></svg>',
+  grades:     '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M13.94 3.68a1.64 1.64 0 0 0-.83-1.05 1.71 1.71 0 0 0-.49-1.25 1.665 1.665 0 0 0-1.25-.49A1.678 1.678 0 0 0 9 .26a1.678 1.678 0 0 0-2.37.63 1.665 1.665 0 0 0-1.25.49 1.71 1.71 0 0 0-.49 1.25A1.678 1.678 0 0 0 4.26 5a1.678 1.678 0 0 0 .63 2.37 1.71 1.71 0 0 0 .49 1.25 1.628 1.628 0 0 0 1.25.49 1.393 1.393 0 0 0 .37.46v8.15a.264.264 0 0 0 .07.19.214.214 0 0 0 .18.09.234.234 0 0 0 .17-.07l.01-.01L9 16.5l1.58 1.43a.234.234 0 0 0 .17.07.214.214 0 0 0 .18-.09.264.264 0 0 0 .07-.19V9.57a1.393 1.393 0 0 0 .37-.46 1.628 1.628 0 0 0 1.25-.49 1.71 1.71 0 0 0 .49-1.25A1.678 1.678 0 0 0 13.74 5a1.64 1.64 0 0 0 .2-1.32zM9 7a2 2 0 1 1 2-2 2 2 0 0 1-2 2z"/></svg>',
+  people:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1"/><path d="M17 4a4 4 0 0 1 0 8"/><path d="M22 21v-1a6 6 0 0 0-4-5.6"/></svg>',
+  course:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>'
+};
+const CARET = '<span class="caret" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span>';
+
+function repFor(c) {
+  let r = state.reports.get(c.id);
+  if (!r) {
+    r = { c, sum:null, sumState:'wait', sumErr:'', det:null, detState:'wait', detProg:{ done:0, total:0 },
+          open:false, toolOpen:{}, timing:{}, timingProg:{}, evlogs:new Map() };
+    state.reports.set(c.id, r);
+  }
+  r.c = c;
+  return r;
+}
+function resetRep(r) {
+  state.rosters.delete(r.c.id); rosterFail.delete(r.c.id);
+  Object.assign(r, { sum:null, sumState:'wait', sumErr:'', det:null, detState:'wait', detProg:{ done:0, total:0 }, timing:{}, timingProg:{}, evlogs:new Map() });
+}
+
+/* ---------- level 1: roster + the four tool lists ---------- */
+const isList = x => Array.isArray(x);
+async function attempt(fn) { try { return await fn(); } catch (e) { return { error: (e && e.message) || String(e) }; } }
+
+async function getRoster(ou) {
+  let items = null;
+  try { items = await getList('/d2l/api/lp/' + LP() + '/enrollments/orgUnits/' + ou + '/users/'); }
+  catch (e) { dbg('roster api failed', ou, e.message); }
+  if (items) {
+    const students = [], faculty = [];
+    for (const it of items) {
+      const u = it.User || {}, role = lc(it.Role && it.Role.Name);
+      const rec = { id:String(u.Identifier), name:String(u.DisplayName || ((u.FirstName || '') + ' ' + (u.LastName || '')).trim() || 'User ' + u.Identifier) };
+      if (ROLE_STU.has(role)) students.push(rec);
+      else if (ROLE_FAC.has(role)) faculty.push(rec);
+    }
+    return { students, faculty, source:'api' };
+  }
+  // Fallback: the classlist page (names only, no ids).
+  const html = await getHTML('/d2l/lms/classlist/classlist.d2l?ou=' + ou);
+  const rows = parseClasslistRoles(new DOMParser().parseFromString(html, 'text/html'));
+  return {
+    students: rows.filter(r => ROLE_STU.has(lc(r.role))).map(r => ({ id:null, name:r.name })),
+    faculty:  rows.filter(r => ROLE_FAC.has(lc(r.role))).map(r => ({ id:null, name:r.name })),
+    source:'classlist'
+  };
+}
+
+async function getFolders(ou) {
+  const list = await getList('/d2l/api/le/' + LE() + '/' + ou + '/dropbox/folders/');
+  return list.filter(f => !f.IsHidden).map(f => ({
+    id: String(f.Id), name: String(f.Name || ''),
+    start: (f.Availability && f.Availability.StartDate) || null,
+    end:   (f.Availability && f.Availability.EndDate) || null,
+    due:   f.DueDate || null,
+    gradeItemId: f.GradeItemId ? String(f.GradeItemId) : null,
+    totalUsers: f.TotalUsers, withSub: f.TotalUsersWithSubmissions, withFb: f.TotalUsersWithFeedback,
+    outOf: f.Assessment && f.Assessment.ScoreDenominator
+  }));
+}
+
+async function getTopics(ou) {
+  const forums = (await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/')).filter(f => !f.IsHidden);
+  const out = [];
+  await mapPool(forums, async f => {
+    const ts = await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/' + f.ForumId + '/topics/');
+    for (const t of ts) {
+      if (t.IsHidden) continue;
+      out.push({
+        id: String(t.TopicId), forumId: String(f.ForumId), forumName: String(f.Name || ''),
+        name: String(t.Name || ''),
+        start: t.StartDate || t.UnlockStartDate || null,
+        end:   t.EndDate || t.UnlockEndDate || null,
+        due:   t.DueDate || null,
+        scored: (t.ScoreOutOf != null && Number(t.ScoreOutOf) > 0) || (t.ScoringType != null && t.ScoringType !== 0 && t.ScoringType !== 'None'),
+        gradeItemId: t.GradeItemId ? String(t.GradeItemId) : null,
+        order: out.length
+      });
+    }
+  });
+  return out.sort((a, b) => a.forumName.localeCompare(b.forumName) || Number(a.id) - Number(b.id));
+}
+
+async function getQuizzes(ou) {
+  const list = await getList('/d2l/api/le/' + LE() + '/' + ou + '/quizzes/');
+  return list.filter(q => q.IsActive !== false).map(q => ({
+    id: String(q.QuizId), name: String(q.Name || ''),
+    start: q.StartDate || null, end: q.EndDate || null, due: q.DueDate || null,
+    gradeItemId: q.GradeItemId ? String(q.GradeItemId) : null
+  }));
+}
+
+async function getGrades(ou) {
+  const list = await getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/');
+  const types = new Set(CONFIG.gradeTypes.map(lc));
+  return list.filter(g => types.has(lc(g.GradeType)) && !g.IsHidden).map(g => ({
+    id: String(g.Id), name: String(g.Name || ''), type: String(g.GradeType || ''),
+    max: g.MaxPoints, tool: g.AssociatedTool || null
+  }));
+}
+
+async function scanSummary(r) {
+  r.sumState = 'load';
+  const ou = r.c.id;
+  const [roster, folders, topics, quizzes, grades] = await Promise.all([
+    attempt(async () => { const ro = state.rosters.get(ou) || await getRoster(ou); state.rosters.set(ou, ro); return ro; }), attempt(() => getFolders(ou)), attempt(() => getTopics(ou)),
+    attempt(() => getQuizzes(ou)), attempt(() => getGrades(ou))
+  ]);
+  r.sum = { roster, folders, topics, quizzes, grades };
+  r.sumState = 'done';
+}
+
+/* ---------- level 2: per-item submissions, posts, attempts, grades ---------- */
+function newItem(tool, src, extra) {
+  return Object.assign({
+    tool, id: src.id, name: src.name,
+    start: toDate(src.start), due: toDate(src.due), end: toDate(src.end),
+    gradeItemId: src.gradeItemId || null,
+    submitted: null, evaluated: null, awaiting: null, oldestWait: null,
+    subs: [],       // { at, uid, who }  first submission / post per student
+    replies: [],    // discussions: instructor posts { at, who }
+    events: [],     // grade / feedback events { at, uid, uname, kind, grade, by }
+    evalUids: new Set(),   // students the tool itself marks evaluated
+    gvUids: null,          // students with a grade in the linked grade item
+    evalBase: null,        // a count when ids aren't available (Published dates on a page)
+    kinds: { instructor:0, staff:0, auto:0, system:0 },
+    turnDays: [], instrDays: [],
+    timingSource: '', note: '', error: ''
+  }, extra || {});
+}
+
+async function scanDetail(r) {
+  if (r.detState === 'load' || r.detState === 'done' || r.sumState !== 'done') return;
+  r.detState = 'load';
+  paintCourse(r);
+  const s = r.sum, ou = r.c.id;
+  const roster = isList(s.roster && s.roster.students) ? s.roster : { students:[], faculty:[] };
+  const stuIds = new Set(roster.students.map(x => x.id).filter(Boolean));
+  const facIds = new Set(roster.faculty.map(x => x.id).filter(Boolean));
+  const N = roster.students.length || null;
+  const isStu = uid => stuIds.size ? stuIds.has(String(uid)) : !facIds.has(String(uid));
+
+  const folders = isList(s.folders) ? s.folders : [];
+  const topics  = isList(s.topics)  ? s.topics  : [];
+  const quizzes = isList(s.quizzes) ? s.quizzes : [];
+  const grades  = isList(s.grades)  ? s.grades  : [];
+
+  const prog = r.detProg = { done:0, total: 1 + folders.length + topics.length + quizzes.length + grades.length };
+  let lastPaint = 0;
+  const step = () => { prog.done++; const now = Date.now(); if (now - lastPaint > 250) { lastPaint = now; paintCourse(r); } };
+
+  const names = new Map(roster.students.filter(x => x.id).map(x => [x.id, x.name]));
+  const det = { N, stuIds, facIds, names, unameToId:new Map(), idToUname:new Map(), facUnames:new Set(),
+                items:{ dropbox:[], discussion:[], quiz:[], grades:[] }, gradeVals:new Map() };
+
+  // Usernames: the grade event log names people by username.
+  try {
+    const cl = await getList('/d2l/api/le/' + LE() + '/' + ou + '/classlist/');
+    for (const u of cl) {
+      const id = String(u.Identifier), un = lc(u.Username);
+      if (!un) continue;
+      det.unameToId.set(un, id); det.idToUname.set(id, un);
+      if (facIds.has(id)) det.facUnames.add(un);
+    }
+  } catch (e) { dbg('classlist api failed', ou, e.message); }
+  step();
+
+  const jobs = [];
+
+  // Dropbox
+  for (const f of folders) jobs.push(async () => {
+    const it = newItem('dropbox', f, { n: N || f.totalUsers || null, url: ORIGIN + '/d2l/lms/dropbox/admin/mark/folder_submissions_users.d2l?db=' + f.id + '&ou=' + ou });
+    try {
+      const ents = await getList('/d2l/api/le/' + LE() + '/' + ou + '/dropbox/folders/' + f.id + '/submissions/');
+      for (const e of ents) {
+        const ent = e.Entity || {}, uid = String(ent.EntityId);
+        if (stuIds.size && !/group/i.test(String(ent.EntityType || '')) && !stuIds.has(uid)) continue;   // withdrawn / not on the classlist
+        const dates = (e.Submissions || []).map(x => toDate(x.SubmissionDate)).filter(Boolean).sort((a, b) => a - b);
+        if (dates.length) it.subs.push({ at:dates[0], last:dates[dates.length - 1], uid, who:names.get(uid) || ent.DisplayName || '', n:dates.length });
+        if (e.Status === 3) it.evalUids.add(uid);
+      }
+      it.submitted = it.subs.length;
+    } catch (e) {
+      it.error = e.message;
+      it.submitted = f.withSub != null ? f.withSub : null;
+      it.evalBase = f.withFb != null ? f.withFb : null;
+    }
+    det.items.dropbox.push(it); step();
+  });
+
+  // Discussions
+  for (const t of topics) jobs.push(async () => {
+    const it = newItem('discussion', t, { n:N, forumId:t.forumId, forumName:t.forumName, scored:t.scored, order:t.order,
+      url: ORIGIN + '/d2l/le/' + ou + '/discussions/topics/' + t.id + '/View',
+      assessUrl: ORIGIN + '/d2l/lms/discussions/admin/assess_topic_user.d2l?ou=' + ou + '&topicId=' + t.id });
+    try {
+      const posts = (await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/' + t.forumId + '/topics/' + t.id + '/posts/')).filter(p => !p.IsDeleted);
+      const first = new Map(), threads = new Map();
+      for (const p of posts) {
+        const uid = String(p.PostingUserId), at = toDate(p.DatePosted);
+        if (!at) continue;
+        const tid = String(p.ThreadId);
+        if (p.ParentPostId == null) threads.set(tid, { at, uid, student: isStu(uid) && !facIds.has(uid), replyAt: null });
+        if (facIds.has(uid)) {
+          if (p.ParentPostId != null) it.replies.push({ at, who: p.PostingUserDisplayName || '' , tid });
+        } else if (isStu(uid)) {
+          const f = first.get(uid);
+          if (!f || at < f.at) first.set(uid, { at, uid, who: names.get(uid) || p.PostingUserDisplayName || '' });
+        }
+      }
+      for (const rp of it.replies) {
+        const th = threads.get(rp.tid);
+        if (th && rp.at >= th.at && (!th.replyAt || rp.at < th.replyAt)) th.replyAt = rp.at;
+      }
+      const stuThreads = [...threads.values()].filter(x => x.student);
+      it.subs = [...first.values()];
+      it.submitted = first.size;
+      it.threads = stuThreads.length;
+      it.answered = stuThreads.filter(x => x.replyAt).length;
+      it.replyDays = median(stuThreads.filter(x => x.replyAt).map(x => (x.replyAt - x.at) / DAY));
+      it.posts = posts.length;
+    } catch (e) { it.error = e.message; }
+    det.items.discussion.push(it); step();
+  });
+
+  // Quizzes
+  for (const q of quizzes) jobs.push(async () => {
+    const it = newItem('quiz', q, { n:N, url: ORIGIN + '/d2l/lms/quizzing/admin/mark/quiz_mark_users.d2l?qi=' + q.id + '&ou=' + ou });
+    try {
+      const atts = await getList('/d2l/api/le/' + LE() + '/' + ou + '/quizzes/' + q.id + '/attempts/');
+      const users = new Map();
+      for (const a of atts) {
+        const uid = String(a.UserId);
+        if (!isStu(uid)) continue;
+        const at = toDate(a.Completed || a.CompletedDate || a.DateCompleted || a.Submitted || a.SubmittedDate || a.Started);
+        const u = users.get(uid) || { first:null, graded:false, n:0 };
+        u.n++;
+        if (at && (!u.first || at < u.first)) u.first = at;
+        if (at && (!u.last || at > u.last)) u.last = at;
+        if (a.IsGraded) u.graded = true;
+        users.set(uid, u);
+      }
+      for (const [uid, u] of users) { if (u.first) it.subs.push({ at:u.first, last:u.last || u.first, uid, who:names.get(uid) || '' }); if (u.graded) it.evalUids.add(uid); }
+      it.submitted = users.size;
+      it.attempts  = [...users.values()].reduce((t, u) => t + u.n, 0);
+    } catch (e) { it.error = e.message; }
+    det.items.quiz.push(it); step();
+  });
+
+  // Grade values
+  for (const g of grades) jobs.push(async () => {
+    const gv = { graded:0, entries:[] };
+    try {
+      const vals = await getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/' + g.id + '/values/');
+      for (const v of vals) {
+        const uid = String((v.User && (v.User.Identifier != null ? v.User.Identifier : v.User.Id)) || v.UserId || '');
+        if (uid && stuIds.size && !stuIds.has(uid)) continue;
+        const x = v.GradeValue || (v.PointsNumerator !== undefined ? v : null);
+        if (!x) continue;
+        const shown = String(x.DisplayedGrade || '').trim();
+        const graded = x.PointsNumerator != null || (shown && !/^-\s*\//.test(shown) && shown !== '-');
+        if (!graded) continue;
+        gv.graded++;
+        gv.entries.push({ uid, pts: x.PointsNumerator, at: toDate(x.LastModified) || toDate(x.ReleasedDate), by: x.LastModifiedBy != null ? String(x.LastModifiedBy) : null });
+      }
+    } catch (e) { gv.error = e.message; }
+    det.gradeVals.set(g.id, gv); step();
+  });
+
+  await mapPool(jobs, fn => fn());
+
+  linkGrades(r, det, grades);
+
+  // Scored discussion topics with no grade item: read the Assess Topic page.
+  const unlinked = det.items.discussion.filter(it => it.scored && !it.gradeItemId);
+  await mapPool(unlinked, async it => {
+    try {
+      const evs = await readAllPages('/d2l/lms/discussions/admin/assess_topic_user.d2l?ou=' + ou + '&topicId=' + it.id, parsePublished);
+      if (evs) { it.evalBase = evs.length; it.events = evs.map(e => ({ at:e.at, kind:'instructor' })); it.timingSource = 'page'; }
+    } catch (e) { dbg('assess page failed', e.message); }
+  });
+
+  for (const k of Object.keys(det.items)) {
+    det.items[k].sort((a, b) => ((a.due ? +a.due : Infinity) - (b.due ? +b.due : Infinity)) || ((a.end ? +a.end : Infinity) - (b.end ? +b.end : Infinity)) || byName(a, b));
+    det.items[k].forEach(it => { recount(it); computeTurn(it, det); });
+  }
+  r.det = det;
+  r.detState = 'done';
+  paintCourse(r);
+  paintTiles();
+}
+
+/* Ties each grade item to the Dropbox folder / quiz / topic it grades, and
+   builds the Grades tool's items. */
+function linkGrades(r, det, grades) {
+  const ou = r.c.id;
+  const byId = new Map(grades.map(g => [g.id, g]));
+  const linked = new Map();            // grade id -> tool item
+  const claim = (it, gid) => { if (gid && byId.has(gid) && !linked.has(gid)) { linked.set(gid, it); it.gradeItemId = gid; return true; } return false; };
+
+  const all = [...det.items.dropbox, ...det.items.quiz, ...det.items.discussion];
+  all.forEach(it => { if (it.gradeItemId && !claim(it, it.gradeItemId)) it.gradeItemId = null; });
+  // AssociatedTool (ToolItemId) — how a discussion topic usually links
+  for (const it of all) {
+    if (it.gradeItemId) continue;
+    const hits = grades.filter(g => g.tool && String(g.tool.ToolItemId) === it.id && !linked.has(g.id));
+    const pick = hits.find(g => lc(g.name) === lc(it.name)) || (hits.length === 1 ? hits[0] : null);
+    if (pick) claim(it, pick.id);
+  }
+  // Same name, last resort (scored topics only, plus graded dropbox/quiz)
+  for (const it of all) {
+    if (it.gradeItemId || (it.tool === 'discussion' && !it.scored)) continue;
+    const hit = grades.find(g => !linked.has(g.id) && lc(g.name) === lc(it.name));
+    if (hit) claim(it, hit.id);
+  }
+
+  // Seed every tool item's events from grade values (latest change per student)
+  for (const it of all) {
+    const gv = it.gradeItemId && det.gradeVals.get(it.gradeItemId);
+    if (!gv) continue;
+    it.gvUids = new Set(gv.entries.map(e => e.uid).filter(Boolean));
+    if (it.tool === 'discussion') it.evalBase = gv.graded;
+    if (!it.events.length) { it.events = gvEvents(gv, it, det); it.timingSource = 'grades'; }
+  }
+
+  for (const g of grades) {
+    const src = linked.get(g.id) || null;
+    const gv = det.gradeVals.get(g.id) || { graded:0, entries:[] };
+    const it = newItem('grades', { id:g.id, name:g.name, start:src && src.start, due:src && src.due, end:src && src.end, gradeItemId:g.id }, {
+      n: det.N, source: src ? src.tool : 'manual', sourceItem: src, max: g.max,
+      url: ORIGIN + '/d2l/lms/grades/admin/enter/grade_item_edit.d2l?objectId=' + g.id + '&ou=' + ou
+    });
+    it.submitted = src ? src.submitted : null;
+    it.subs = src ? src.subs : [];
+    it.gvUids = new Set(gv.entries.map(e => e.uid).filter(Boolean));
+    it.evalBase = gv.graded;
+    it.events = gvEvents(gv, it, det);
+    it.timingSource = 'grades';
+    if (gv.error) it.error = gv.error;
+    det.items.grades.push(it);
+  }
+}
+function gvEvents(gv, it, det) {
+  const autoTool = it.tool === 'quiz' || (it.sourceItem && it.sourceItem.tool === 'quiz');
+  const subU = new Set(it.subs.map(x => x.uid));
+  const ref = it.due || it.end;
+  return gv.entries.filter(e => e.at).map(e => {
+    let kind;
+    const zeroNoSub = Number(e.pts) === 0 && !subU.has(e.uid);
+    if (e.by && e.by === e.uid) kind = 'auto';
+    else if (e.by && det.facIds.has(e.by)) kind = 'instructor';
+    else if (e.by && det.stuIds.has(e.by)) kind = 'auto';
+    else if (zeroNoSub && (e.by || (ref && Math.abs(e.at - ref) < 2 * 3600000))) kind = 'system';   // Brightspace's own zero at the due date
+    else if (e.by) kind = 'staff';
+    else kind = autoTool ? 'auto' : 'instructor';
+    return { at:e.at, uid:e.uid, kind, grade: e.pts != null ? String(e.pts) : '' };
+  });
+}
+
+/* Evaluated = anyone the tool marks evaluated, anyone with a grade in the
+   linked grade item, or anyone with a grade event — whether the instructor,
+   an automatic quiz grade or a system zero did it. Awaiting = submitted and
+   none of those. */
+function recount(it) {
+  const ev = new Set(it.evalUids);
+  if (it.gvUids) it.gvUids.forEach(u => ev.add(u));
+  it.events.forEach(e => { if (e.uid) ev.add(e.uid); });
+  it.evaluated = Math.max(ev.size, it.evalBase || 0);
+  if (it.tool === 'discussion' && !it.scored && !it.gvUids && !ev.size && it.evalBase == null) it.evaluated = null;   // ungraded topic
+  if (it.tool === 'dropbox' || it.tool === 'quiz') {
+    if (it.error && !it.subs.length) { it.awaiting = null; it.oldestWait = null; return; }
+    const waiting = it.subs.filter(x => !ev.has(x.uid));
+    it.waitingList = waiting.map(x => ({ name: x.who || 'Student ' + x.uid, at: x.last || x.at })).sort((a, b) => a.at - b.at);
+    it.awaiting = Math.max(0, it.evalBase && !ev.size ? (it.submitted || 0) - it.evalBase : waiting.length);
+    it.oldestWait = waiting.map(x => x.last || x.at).sort((a, b) => a - b)[0] || null;
+  }
+}
+
+/* Feedback time per student = first grade event (any kind) − (due date, or the
+   student's own submission when that is later). Instructor-only times are kept
+   apart so the course summary measures the instructor. */
+function computeTurn(it) {
+  const ref0 = it.due || it.end;
+  const firstSub = new Map(it.subs.map(x => [x.uid, x.at]));
+  const per = new Map(), perI = new Map();
+  let anon = 0;
+  for (const e of it.events) {
+    const sub = e.uid ? firstSub.get(e.uid) : null;
+    let ref = ref0;
+    if (sub && (!ref || sub > ref)) ref = sub;
+    e.days = ref ? Math.max(0, (e.at - ref) / DAY) : null;
+    const k = e.uid || ('#' + anon++);
+    const p = per.get(k); if (!p || e.at < p.at) per.set(k, e);
+    if (e.kind === 'instructor' || e.kind === 'staff') { const q = perI.get(k); if (!q || e.at < q.at) perI.set(k, e); }
+  }
+  const firsts = [...per.values()];
+  it.turnDays  = firsts.map(e => e.days).filter(d => d != null);
+  it.turn      = median(it.turnDays);
+  it.instrDays = [...perI.values()].map(e => e.days).filter(d => d != null);
+  it.instrTurn = median(it.instrDays);
+  it.kinds = { instructor:0, staff:0, auto:0, system:0 };
+  firsts.forEach(e => { it.kinds[e.kind] = (it.kinds[e.kind] || 0) + 1; });
+  const human = it.events.filter(e => e.kind === 'instructor' || e.kind === 'staff');
+  it.fbCount = firsts.length;
+  it.firstFb = firsts.length ? new Date(Math.min(...firsts.map(e => +e.at))) : null;
+  it.lastFb  = human.length ? new Date(Math.max(...human.map(e => +e.at))) : null;
+  it.updates = it.events.length - firsts.length;
+}
+const humanCount = k => (k.instructor || 0) + (k.staff || 0);
+function kindText(k) {
+  return [humanCount(k) ? humanCount(k) + ' by the instructor' : '', k.auto ? k.auto + ' automatic' : '', k.system ? k.system + ' system zero' + (k.system === 1 ? '' : 's') : ''].filter(Boolean).join(', ');
+}
+function sumKinds(items) {
+  const k = { instructor:0, staff:0, auto:0, system:0 };
+  items.forEach(it => Object.keys(k).forEach(x => { k[x] += it.kinds[x] || 0; }));
+  return k;
+}
+
+/* ---------- level 3: grade event logs (or learner pages) for the timeline ---------- */
+async function loadTiming(r, tool) {
+  if (r.timing[tool] === 'load' || r.timing[tool] === 'done' || !r.det) return;
+  r.timing[tool] = 'load';
+  const det = r.det, ou = r.c.id;
+  const items = det.items[tool];
+  const prog = r.timingProg[tool] = { done:0, total:items.length };
+  paintCourse(r);
+
+  await mapPool(items, async it => {
+    try {
+      if (it.gradeItemId) {
+        let log = r.evlogs.get(it.gradeItemId);
+        if (!log) {
+          const rows = await readAllPages('/d2l/lms/grades/admin/enter/eventlog_dialog.d2l?ou=' + ou + '&objectId=' + it.gradeItemId + '&sid=0', parseEventLog);
+          log = rows || [];
+          r.evlogs.set(it.gradeItemId, log);
+        }
+        if (log.length) {
+          it.events = log.map(x => {
+            const by = lc(x.by), un = lc(x.user);
+            const kind = (by && by === un) ? 'auto' : SYS_USERS.has(by) ? 'system' : det.facUnames.has(by) ? 'instructor' : 'staff';
+            return { at:x.at, uid: det.unameToId.get(un) || null, uname:x.user, by:x.by, grade:x.grade, kind };
+          }).filter(e => e.at && (!det.unameToId.size || (e.uid && (!det.stuIds.size || det.stuIds.has(e.uid)))));   // withdrawn students left out
+          it.timingSource = 'eventlog';
+        }
+        recount(it);
+      } else if (tool === 'dropbox') {
+        const evs = await readAllPages('/d2l/lms/dropbox/admin/mark/folder_submissions_users.d2l?db=' + it.id + '&ou=' + ou, parsePublished);
+        if (evs && evs.length) { it.events = evs.map(e => ({ at:e.at, kind:'instructor' })); it.evalBase = Math.max(it.evalBase || 0, evs.length); it.timingSource = 'page'; recount(it); }
+      }
+    } catch (e) { it.note = 'Timing unavailable: ' + e.message; }
+    computeTurn(it);
+    prog.done++;
+  });
+
+  r.timing[tool] = 'done';
+  paintCourse(r);
+}
+
+/* ======================= HTML PAGES (classlist, logs, learners) ======================= */
+const cellText = td => td ? td.textContent.replace(/\s+/g, ' ').trim() : '';
+
+/* Finds the table whose header row has every column in `want` (short labels
+   only — Brightspace's search panels have one long concatenated "header"). */
+function findTable(doc, want) {
+  let best = null;
+  for (const tbl of [...doc.querySelectorAll('table')]) {
+    let heads = [...tbl.querySelectorAll('thead th')];
+    if (!heads.length) { const r0 = tbl.querySelector('tr'); if (r0) heads = [...r0.children]; }
+    const idx = {};
+    heads.forEach((h, i) => {
+      const t = cellText(h);
+      if (!t || t.length > 40) return;
+      for (const k of Object.keys(want)) if (idx[k] == null && want[k].test(t)) idx[k] = i;
+    });
+    if (Object.keys(want).some(k => idx[k] == null)) continue;
+    const tb = tbl.querySelector('tbody');
+    const rows = (tb ? [...tb.querySelectorAll(':scope > tr')] : [...tbl.querySelectorAll('tr')].slice(1)).filter(tr => !tr.querySelector('th') || tr.querySelector('td'));
+    if (!best || rows.length > best.rows.length) best = { idx, rows };
+  }
+  return best;
+}
+
+function parseClasslistRoles(doc) {
+  const g = findTable(doc, { role:/\brole\b/i, name:/^(?!.*user\s*name)(?!.*first)(?!.*last\s*name).*\bname\b/i });
+  if (!g) return [];
+  return g.rows.map(tr => {
+    const c = [...tr.children];
+    if (c.length <= Math.max(g.idx.role, g.idx.name)) return null;
+    const links = [...c[g.idx.name].querySelectorAll('a')].map(a => cellText(a)).filter(t => /[A-Za-z]/.test(t));
+    const name = (links.find(t => /,/.test(t)) || links[0] || cellText(c[g.idx.name])).replace(/\s*\([^)]*\)\s*$/, '');
+    return { name, role: cellText(c[g.idx.role]) };
+  }).filter(Boolean);
+}
+
+function parseEventLog(doc) {
+  const g = findTable(doc, { by:/modified\s*by/i, at:/last\s*modified/i, user:/^user/i });
+  if (!g) return [];
+  const gi = (() => { const hs = [...(g.rows[0] ? g.rows[0].parentNode.parentNode.querySelectorAll('th') : [])]; const i = hs.findIndex(h => /^grade$/i.test(cellText(h))); return i; })();
+  const out = [];
+  for (const tr of g.rows) {
+    const c = [...tr.children];
+    if (c.length <= Math.max(g.idx.by, g.idx.at, g.idx.user)) continue;
+    const at = parseDate(cellText(c[g.idx.at]));
+    if (!at) continue;
+    out.push({ by: cellText(c[g.idx.by]), at, user: cellText(c[g.idx.user]), grade: gi >= 0 && c[gi] ? cellText(c[gi]) : '' });
+  }
+  return out;
+}
+
+/* "Published Sep 21, 2026 7:35 AM" (Dropbox tooltip) or "Published: Aug 25, 2026 11:19 AM"
+   (Assess Topic / quiz grading). Visible text first; title attributes only if
+   the text has none, so a date is never counted twice. */
+function parsePublished(doc) {
+  const re = new RegExp('Published:?\\s*(?:on\\s*)?' + DATE_SRC, 'gi');
+  const grab = txt => { const out = []; let m; re.lastIndex = 0; while ((m = re.exec(txt))) { const d = dateFromMatch(m, 1); if (d) out.push({ at:d }); } return out; };
+  let found = grab((doc.body || doc.documentElement).textContent.replace(/\s+/g, ' '));
+  if (!found.length) {
+    found = [];
+    for (const el of [...doc.querySelectorAll('[title],[aria-label],[text]')]) {
+      found.push(...grab([el.getAttribute('title'), el.getAttribute('aria-label'), el.getAttribute('text')].filter(Boolean).join(' ')));
+    }
+  }
+  return found;
+}
+
+/* The enabled Next-Page control element, if any. */
+function findNextButton(doc) {
+  for (const el of [...doc.querySelectorAll('[onclick],d2l-button-icon,button,a')]) {
+    const label = (el.getAttribute('text') || el.getAttribute('title') || el.getAttribute('aria-label') || '');
+    if (!/next\s*page/i.test(label)) continue;
+    if (el.hasAttribute('disabled') || /disabled/i.test(el.className || '')) return null;
+    return el;
+  }
+  return null;
+}
+
+/* Reads a Brightspace grid page. One GET for single-page grids; multi-page
+   grids page through a form postback only Brightspace's own script can make,
+   so those are walked in a hidden same-origin iframe by clicking its real
+   Next Page control. Serialized: a full page is heavy. */
+async function readAllPages(path, parse) {
+  const html = await getHTML(path, { ok404:null });
+  if (html == null) return null;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const first = parse(doc);
+  if (state.demo || !findNextButton(doc)) return first;
+  const walked = await withIframe(() => pageViaIframe(path, parse));
+  return walked && walked.length >= first.length ? walked : first;
+}
+let iframeGate = Promise.resolve();
+function withIframe(fn) { const run = iframeGate.then(fn, fn); iframeGate = run.then(() => {}, () => {}); return run; }
+function waitLoad(iframe, ms) {
+  return new Promise(resolve => {
+    let done = false;
+    const t = setTimeout(() => { if (!done) { done = true; resolve(false); } }, ms);
+    iframe.onload = () => { if (!done) { done = true; clearTimeout(t); resolve(true); } };
+  });
+}
+async function waitDoc(iframe, ms) {
+  const t0 = Date.now();
+  for (;;) {
+    let d = null;
+    try { d = iframe.contentDocument; } catch (e) { return null; }
+    if (d && d.readyState === 'complete' && d.querySelector('table')) return d;
+    if (Date.now() - t0 > ms) return d && d.querySelector('table') ? d : null;
+    await sleep(150);
+  }
+}
+async function pageViaIframe(path, parse) {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.cssText = 'position:fixed;left:-99999px;top:0;width:1280px;height:900px;border:0;visibility:hidden;';
+  const all = [];
+  document.body.appendChild(iframe);
+  try {
+    const loaded = waitLoad(iframe, 25000);
+    iframe.src = ORIGIN + path;
+    await loaded;
+    let doc = await waitDoc(iframe, 8000);
+    if (!doc) return null;
+    let page = parse(doc); all.push(...page);
+    let sig = JSON.stringify([page.length, page[0], page[page.length - 1]]);
+    for (let i = 0; i < CONFIG.maxHtmlPages; i++) {
+      const btn = findNextButton(doc);
+      if (!btn) break;
+      const nav = waitLoad(iframe, 25000);
+      try { btn.click(); } catch (e) { break; }
+      await nav;
+      doc = await waitDoc(iframe, 8000);
+      if (!doc) break;
+      page = parse(doc);
+      const nsig = JSON.stringify([page.length, page[0], page[page.length - 1]]);
+      if (nsig === sig) break;
+      sig = nsig; all.push(...page);
+    }
+    return all;
+  } catch (e) { dbg('iframe paging failed', e.message); return all.length ? all : null; }
+  finally { try { iframe.src = 'about:blank'; } catch (e) {} try { iframe.remove(); } catch (e) {} }
+}
+
+/* ============================== DISPLAY ============================== */
+async function display(refetch) {
+  if (state.running) return;
+  if (P.fac.picked.size) { $('runHint').textContent = 'Matching courses to faculty…'; await ensureRosters(facultyScope()); }
+  const list = targetCourses();
+  if (!list.length) return;
+  clearBanners();
+  state.shown = list.map(repFor);
+  if (refetch) state.shown.forEach(resetRep);
+  renderResults();
+
+  const need = state.shown.filter(r => r.sumState !== 'done');
+  if (!need.length) { finish('Re-listed from memory — nothing re-read.'); return; }
+
+  startRun('Reading each course\'s tools…', need.length);
+  await mapPool(need, async r => {
+    await scanSummary(r);
+    bump();
+    paintCourse(r);
+    paintTiles();
+    if (r.open) scanDetail(r);
+  }, () => state.cancelled);
+  finish(state.cancelled ? 'Stopped early — the courses that weren\'t read show as waiting.' : null);
+}
+
+async function loadAllDetails() {
+  if (state.running) return;
+  const need = state.shown.filter(r => r.sumState === 'done' && r.detState !== 'done');
+  if (!need.length) { setBanner('info', 'Every listed course already has its details loaded.', ''); return; }
+  clearBanners();
+  startRun('Reading submissions, posts, attempts and grades…', need.length);
+  await mapPool(need, async r => { await scanDetail(r); bump(); }, () => state.cancelled, Math.max(2, Math.ceil(net.n / 2)));
+  finish(state.cancelled ? 'Stopped early.' : null);
+}
+
+function startRun(msg, total) {
+  state.running = true; state.cancelled = false;
+  state.stats.total = total; state.stats.done = 0;
+  state.t0 = Date.now(); net.calls = 0;
+  net.n = Number($('speed').value) || CONFIG.concurrency; net.gate = 0; net.streak = 0;
+  $('runBtn').disabled = true; $('allBtn').disabled = true; $('refetchBtn').hidden = true;
+  $('cancelBtn').hidden = false; $('progCard').hidden = false;
+  setScan(msg);
+}
+function finish(msg) {
+  state.running = false;
+  $('cancelBtn').hidden = true; $('progCard').hidden = true; $('allBtn').disabled = false;
+  $('refetchBtn').hidden = !state.shown.length;
+  if (state.stats.total) {
+    const secs = Math.max(1, Math.round((Date.now() - state.t0) / 1000));
+    $('footRight').textContent = state.stats.done.toLocaleString() + ' courses · ' + net.calls.toLocaleString() + ' requests · ' + fmtSecs(secs);
+  }
+  if (msg) setBanner('info', msg, '');
+  cascade();
+  paintTiles();
+}
+
+/* ------------------------------ RENDERING ------------------------------ */
+function renderResults() {
+  $('resCard').hidden = false;
+  $('courses').innerHTML = state.shown.map(r => '<div class="course" data-id="' + esc(r.c.id) + '"></div>').join('');
+  state.shown.forEach(paintCourse);
+  applySearch();
+  paintTiles();
+}
+
+function paintTiles() {
+  if ($('resCard').hidden) return;
+  let fac = new Set(), counts = { dropbox:0, discussion:0, quiz:0, grades:0 }, read = 0, turns = [];
+  for (const r of state.shown) {
+    if (r.sumState !== 'done') continue;
+    read++;
+    const s = r.sum;
+    if (s.roster && isList(s.roster.faculty)) s.roster.faculty.forEach(f => fac.add(f.id || f.name));
+    if (isList(s.folders)) counts.dropbox += s.folders.length;
+    if (isList(s.topics))  counts.discussion += s.topics.length;
+    if (isList(s.quizzes)) counts.quiz += s.quizzes.length;
+    if (isList(s.grades))  counts.grades += s.grades.length;
+    if (r.det) turns.push(...courseTurnDays(r));
+  }
+  const med = median(turns);
+  const t = (n, k, ico) => '<div class="tile"><span class="n">' + (ico ? ICONS[ico] : '') + n + '</span><span class="k">' + k + '</span></div>';
+  $('tiles').innerHTML =
+    t(state.shown.length.toLocaleString(), 'Courses', 'course') +
+    t(fac.size.toLocaleString(), 'Instructors', 'people') +
+    t(counts.dropbox.toLocaleString(), 'Dropbox folders', 'dropbox') +
+    t(counts.discussion.toLocaleString(), 'Discussion topics', 'discussion') +
+    t(counts.quiz.toLocaleString(), 'Quizzes', 'quiz') +
+    t(counts.grades.toLocaleString(), 'Grade items', 'grades') +
+    '<div class="tile"><span class="n">' + (med == null ? '<span class="faint" style="font-size:13px;font-weight:400">Open a course</span>' : '<span class="badge ' + turnKey(med) + '" style="font-size:15px">' + shortDays(med) + '</span>') +
+    '</span><span class="k">Median feedback time</span></div>';
+}
+
+function courseTurnDays(r) {
+  if (!r.det) return [];
+  const out = [];
+  for (const k of ['dropbox', 'discussion', 'quiz']) r.det.items[k].forEach(it => out.push(...it.instrDays));
+  r.det.items.grades.filter(it => it.source === 'manual').forEach(it => out.push(...it.instrDays));
+  return out;
+}
+function toolTurnDays(r, tool) { const out = []; r.det.items[tool].forEach(it => out.push(...it.turnDays)); return out; }
+
+function countCell(r, key) {
+  if (r.sumState === 'done') {
+    const x = r.sum[key];
+    if (x && x.error) return '<span class="err" title="' + esc(x.error) + '">!</span>';
+    const n = x.length;
+    return '<span class="cnum' + (n ? '' : ' zero') + '">' + n + '</span>';
+  }
+  if (r.sumState === 'load' || state.running) return '<span class="skel"></span>';
+  return '<span class="faint">—</span>';
+}
+
+function badge(d, extraTitle) {
+  if (d == null) return '<span class="badge none" title="No instructor feedback found yet">—</span>';
+  const k = turnKey(d);
+  return '<span class="badge ' + k + '" title="' + esc(turnLabel(k) + ' — median ' + fmtDays(d) + (extraTitle ? '. ' + extraTitle : '')) + '">' + shortDays(d) + '</span>';
+}
+
+/* An item's (or tool's) feedback badge: blue "Auto" when every grade came from
+   an automatic quiz grade or a system zero, so it never reads as ungraded. */
+function itemBadge(it) {
+  const ref = it.due || it.end;
+  const past = ref && ref < Date.now();
+  if (it.turn == null) {
+    if (past && (it.submitted || 0) > 0 && !(it.evaluated > 0)) return '<span class="badge red" title="Past due with submissions and nothing evaluated">None</span>';
+    if (it.evaluated > 0) return '<span class="badge blue" title="Evaluated — no date to measure from">✓</span>';
+    return badge(null);
+  }
+  if (past && it.awaiting > 0 && !humanCount(it.kinds)) return '<span class="badge red" title="' + esc(it.awaiting + ' submission' + (it.awaiting === 1 ? '' : 's') + ' waiting and nothing graded by the instructor (' + kindText(it.kinds) + ')') + '">None</span>';
+  const extra = kindText(it.kinds) + (it.instrTurn != null && humanCount(it.kinds) && it.instrTurn !== it.turn ? '. Instructor-graded only: ' + fmtDays(it.instrTurn) : '') + (it.updates > 0 ? '. ' + it.updates + ' later grade update' + (it.updates === 1 ? '' : 's') : '');
+  if (!humanCount(it.kinds)) return '<span class="badge blue" title="' + esc('Graded automatically — median ' + fmtDays(it.turn) + ' (' + kindText(it.kinds) + ')') + '">Auto</span>';
+  return badge(it.turn, extra);
+}
+function toolBadge(r, key) {
+  const items = r.det.items[key];
+  const k = sumKinds(items), d = median(toolTurnDays(r, key));
+  if (d == null) return items.some(it => it.evaluated > 0) ? '<span class="badge blue" title="Evaluated — no date to measure from">✓</span>' : badge(null);
+  if (!humanCount(k)) return '<span class="badge blue" title="' + esc('Graded automatically — median ' + fmtDays(d) + ' (' + kindText(k) + ')') + '">Auto</span>';
+  return badge(d, kindText(k));
+}
+function courseBadge(r) {
+  const d = median(courseTurnDays(r));
+  if (d != null) return badge(d, 'Instructor grading only — automatic quiz grades and system zeros are left out');
+  const all = [];
+  ['dropbox', 'discussion', 'quiz'].forEach(k => r.det.items[k].forEach(it => all.push(...it.turnDays)));
+  return all.length ? '<span class="badge blue" title="Only automatic grades and system zeros so far">Auto</span>' : badge(null);
+}
+
+function paintCourse(r) {
+  const node = document.querySelector('.course[data-id="' + (window.CSS && CSS.escape ? CSS.escape(r.c.id) : r.c.id) + '"]');
+  if (!node) return;
+  const c = r.c;
+  node.classList.toggle('open', r.open);
+
+  let instr;
+  if (r.sumState !== 'done') instr = r.sumState === 'load' || state.running ? '<span class="skel w"></span>' : '<span class="faint">Waiting</span>';
+  else if (r.sum.roster && r.sum.roster.error) instr = '<span class="err" title="' + esc(r.sum.roster.error) + '">!</span>';
+  else instr = r.sum.roster.faculty.length ? '<div class="instr" title="' + esc(r.sum.roster.faculty.map(f => f.name).join(', ')) + '">' + r.sum.roster.faculty.map(f => esc(f.name)).join('<br>') + '</div>' : '<span class="never">No faculty enrolled</span>';
+
+  let fb;
+  if (r.detState === 'done') fb = courseBadge(r); else if (r.detState === 'load') {
+    const p = r.detProg, pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+    fb = '<div class="mini"><span>' + pct + '%</span><div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+  } else fb = '<span class="faint">Open to load</span>';
+
+  const head =
+    '<div class="grid crow" role="button" tabindex="0" aria-expanded="' + r.open + '" data-act="course">' +
+      '<div>' + CARET + '</div>' +
+      '<div><div class="cname"><a href="' + esc(ORIGIN + '/d2l/home/' + c.id) + '" target="_blank" rel="noopener" data-stop="1">' + esc(c.name) + '</a></div>' +
+        '<div class="ccode" title="' + esc(c.code + ' · ' + c.termName + ' · ' + c.deptName) + '">' + esc(c.code || '—') + ' · ' + esc(c.termName) + '</div></div>' +
+      '<div>' + instr + '</div>' +
+      '<div class="r">' + countCell(r, 'folders') + '</div>' +
+      '<div class="r">' + countCell(r, 'topics') + '</div>' +
+      '<div class="r">' + countCell(r, 'quizzes') + '</div>' +
+      '<div class="r">' + countCell(r, 'grades') + '</div>' +
+      '<div class="r">' + fb + '</div>' +
+    '</div>';
+
+  node.innerHTML = head + (r.open ? '<div class="cbody">' + courseBody(r) + '</div>' : '');
+  if (r.open) drawTimelines(r, node);
+}
+
+function courseBody(r) {
+  if (r.sumState !== 'done') return '<div class="loadbox">Waiting for this course\'s tool lists…</div>';
+  if (r.detState !== 'done') {
+    const p = r.detProg, pct = p.total ? Math.round(p.done / p.total * 100) : 0;
+    return '<div class="loadbox">Reading submissions, posts, attempts and grades… <b>' + p.done + '</b> / ' + p.total +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div></div>';
+  }
+  const d = r.det, I = d.items;
+  const awaitN = I.dropbox.reduce((t, it) => t + (it.awaiting || 0), 0) + I.quiz.reduce((t, it) => t + (it.awaiting || 0), 0);
+  const oldest = I.dropbox.map(it => it.oldestWait).filter(Boolean).sort((a, b) => a - b)[0];
+  const thr = I.discussion.reduce((t, it) => t + (it.threads || 0), 0);
+  const ans = I.discussion.reduce((t, it) => t + (it.answered || 0), 0);
+  const reps = I.discussion.reduce((t, it) => t + it.replies.length, 0);
+  const lastFb = [...I.dropbox, ...I.discussion, ...I.quiz, ...I.grades].map(it => it.lastFb).filter(Boolean).sort((a, b) => b - a)[0];
+  const lastAct = [lastFb, ...I.discussion.flatMap(it => it.replies.map(x => x.at))].filter(Boolean).sort((a, b) => b - a)[0];
+  const med = median(courseTurnDays(r));
+  const stat = (v, l, t) => '<div class="stat"' + (t ? ' title="' + esc(t) + '"' : '') + '><div class="v">' + v + '</div><div class="l">' + l + '</div></div>';
+
+  let html = '<div class="stats">' +
+    stat(d.N == null ? '—' : d.N, 'Students') +
+    awaitStat(r, awaitN, oldest) +
+    stat(thr ? ans + ' / ' + thr : '—', 'Student threads answered', 'Discussion threads started by a student that the instructor replied in') +
+    stat(reps, 'Instructor discussion replies') +
+    stat(courseBadge(r), 'Instructor feedback time', 'Median days from due date to the instructor\'s grade or feedback. Open a tool for the full grade history') +
+    stat(lastAct ? fmtD(lastAct) : '—', 'Last instructor activity', 'Latest grade, feedback or discussion reply found') +
+    '</div>';
+
+  html += '<div class="tools"><div class="tgrid thead"><div></div><div>Tool</div><div class="r">Items</div><div class="r">With submissions</div><div class="r">Evaluated</div><div class="r">Feedback time</div></div>';
+  for (const T of TOOLS) {
+    const items = I[T.key];
+    const open = !!r.toolOpen[T.key];
+    const withSub = items.filter(it => (it.submitted || 0) > 0 || (T.key === 'grades' && it.source === 'manual' && it.evaluated > 0)).length;
+    const evald = items.filter(it => (it.evaluated || 0) > 0).length;
+    const err = r.sum[{ dropbox:'folders', discussion:'topics', quiz:'quizzes', grades:'grades' }[T.key]];
+    const frac = (a, b) => '<span class="frac"><b>' + a + '</b> <span>of ' + b + '</span></span>';
+    html += '<div class="tool' + (open ? ' open' : '') + '">' +
+      '<div class="tgrid trow" role="button" tabindex="0" aria-expanded="' + open + '" data-act="tool" data-tool="' + T.key + '">' +
+        '<div>' + CARET + '</div>' +
+        '<div class="tname"><span class="ico">' + ICONS[T.icon] + '</span>' + T.name + (err && err.error ? ' <span class="err" title="' + esc(err.error) + '">!</span>' : '') + '</div>' +
+        '<div class="r"><span class="cnum' + (items.length ? '' : ' zero') + '">' + items.length + '</span></div>' +
+        '<div class="r">' + (items.length ? frac(withSub, items.length) : '<span class="faint">—</span>') + '</div>' +
+        '<div class="r">' + (items.length ? frac(evald, items.length) : '<span class="faint">—</span>') + '</div>' +
+        '<div class="r">' + (items.length ? toolBadge(r, T.key) : '<span class="faint">—</span>') + '</div>' +
+      '</div>' +
+      (open ? '<div class="tbody">' + toolBody(r, T) + '</div>' : '') +
+    '</div>';
+  }
+  return html + '</div>';
+}
+
+function awaitStat(r, n, oldest) {
+  const items = [...r.det.items.dropbox, ...r.det.items.quiz].filter(it => it.awaiting > 0);
+  let tip = '';
+  if (items.length) {
+    const MAX = 40; let shown = 0;
+    tip = '<b>Waiting to be evaluated — ' + n + '</b>';
+    for (const it of items) {
+      tip += '<br><br><b>' + esc(it.name) + '</b> <span class=d>(' + it.awaiting + ')</span>';
+      for (const w of (it.waitingList || [])) { if (shown++ >= MAX) break; tip += '<br>' + esc(w.name) + ' <span class=d>· ' + fmtD(w.at) + '</span>'; }
+      if (shown >= MAX) { tip += '<br><span class=d>…open the tool for the full list</span>'; break; }
+    }
+  }
+  return '<div class="stat"><div class="v">' + (tip ? '<span class="has-tip" tabindex="0" data-tip="' + esc(tip) + '">' + n + '</span>' : n) +
+    (oldest ? ' <span class="faint">oldest ' + fmtDays((Date.now() - oldest) / DAY) + '</span>' : '') + '</div><div class="l">Awaiting evaluation</div></div>';
+}
+
+function cntCell(n, of, cls) {
+  if (n == null) return '<span class="faint">—</span>';
+  const pct = of ? Math.min(100, Math.round(n / of * 100)) : 0;
+  return '<div class="cnt ' + (cls || '') + '"><span><b>' + n + '</b>' + (of ? ' <span class="faint">/ ' + of + '</span>' : '') + '</span>' +
+    (of ? '<div class="bar"><i style="width:' + pct + '%"></i></div>' : '') + '</div>';
+}
+
+/* Hover list of the students still waiting on this item, oldest first. */
+function waitTip(it) {
+  const list = it.waitingList || [];
+  if (!list.length) return '';
+  const MAX = 30, now = Date.now();
+  const rows = list.slice(0, MAX).map(w => '<span>' + esc(w.name) + '</span><span class=d>' + (it.tool === 'quiz' ? 'took it ' : 'submitted ') + fmtD(w.at) + ' · ' + fmtDays((now - w.at) / DAY) + ' ago</span>').join('');
+  return '<b>' + esc(it.name) + '</b><br>Waiting to be evaluated — ' + list.length + ' student' + (list.length === 1 ? '' : 's') +
+    '<div class=wl>' + rows + '</div>' + (list.length > MAX ? '<span class=d>+' + (list.length - MAX) + ' more</span>' : '');
+}
+const tipAttr = html => html ? ' class="xtra has-tip" tabindex="0" data-tip="' + esc(html) + '"' : ' class="xtra"';
+
+function extraCell(it) {
+  switch (it.tool) {
+    case 'dropbox':
+      if (it.awaiting == null) return '<span class="faint">—</span>';
+      if (!it.awaiting) return '<span class="xtra">None</span>';
+      return '<span' + tipAttr(waitTip(it)) + '><b>' + it.awaiting + '</b>' + (it.oldestWait ? ' · oldest ' + fmtDays((Date.now() - it.oldestWait) / DAY) : '') + '</span>';
+    case 'discussion':
+      if (it.threads == null) return '<span class="faint">—</span>';
+      return '<span class="xtra" title="' + esc(it.replies.length + ' instructor replies; ' + it.answered + ' of ' + it.threads + ' student threads answered' + (it.replyDays != null ? '; median first reply ' + fmtDays(it.replyDays) : '')) + '"><b>' + it.replies.length + '</b> · ' + it.answered + '/' + it.threads + ' threads' + (it.replyDays != null ? ' · ' + shortDays(it.replyDays) : '') + '</span>';
+    case 'quiz':
+      return it.attempts == null ? '<span class="faint">—</span>' : '<span class="xtra"><b>' + it.attempts + '</b>' + (it.awaiting ? ' · <span' + tipAttr(waitTip(it)).replace('class="xtra ', 'class="') + '>' + it.awaiting + ' to grade</span>' : ' · all graded') + '</span>';
+    case 'grades': {
+      const t = TOOLS.find(x => x.key === it.source);
+      return t ? '<span class="src">' + ICONS[t.icon] + t.name + '</span>' : '<span class="src">Manual entry</span>';
+    }
+  }
+  return '';
+}
+
+function toolBody(r, T) {
+  const items = r.det.items[T.key];
+  if (!items.length) return '<div class="tl-empty">No ' + T.name.toLowerCase() + ' items students can see.</div>';
+  const subHdr = T.key === 'discussion' ? 'Students posted' : T.key === 'grades' ? 'Submitted' : 'Submitted';
+  let html = '<div class="itbl-wrap"><table class="itbl"><colgroup>' +
+    '<col><col style="width:118px"><col style="width:132px"><col style="width:118px"><col style="width:104px"><col style="width:104px"><col style="width:170px"><col style="width:96px">' +
+    '</colgroup><thead><tr><th>Item</th><th>Start</th><th>Due</th><th>End</th><th class="r">' + subHdr + '</th><th class="r">Evaluated</th><th>' + T.extra + '</th><th class="r">Feedback</th></tr></thead><tbody>';
+  for (const it of items) {
+    const fbCell = itemBadge(it);
+    const sub = (it.forumName ? esc(it.forumName) : '') + (it.error ? (it.forumName ? ' · ' : '') + '<span style="color:var(--bad)" title="' + esc(it.error) + '">couldn\'t read details</span>' : '');
+    html += '<tr>' +
+      '<td class="iname" title="' + esc(it.name) + '"><a href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.name) + '</a>' + (sub ? '<small>' + sub + '</small>' : '') + '</td>' +
+      '<td class="dt" title="' + esc(fmtDT(it.start)) + '">' + (it.start ? fmtD(it.start) : '<span class="faint">—</span>') + '</td>' +
+      '<td class="dt due" title="' + esc(fmtDT(it.due)) + '">' + (it.due ? fmtDT(it.due).replace(/, \d{4}/, '') : '<span class="faint">—</span>') + '</td>' +
+      '<td class="dt" title="' + esc(fmtDT(it.end)) + '">' + (it.end ? fmtD(it.end) : '<span class="faint">—</span>') + '</td>' +
+      '<td class="r">' + cntCell(it.submitted, it.n) + '</td>' +
+      '<td class="r">' + cntCell(it.evaluated, it.n || Math.max(it.submitted || 0, it.evaluated || 0), 'ev') + '</td>' +
+      '<td>' + extraCell(it) + '</td>' +
+      '<td class="r">' + fbCell + '</td>' +
+    '</tr>';
+  }
+  html += '</tbody></table></div>';
+
+  const tstate = r.timing[T.key];
+  let note;
+  if (tstate === 'load') {
+    const p = r.timingProg[T.key];
+    note = '<div class="tl-note">Reading each item\'s grade history… ' + p.done + ' / ' + p.total + '</div>';
+  } else if (tstate === 'done') {
+    const srcs = new Set(items.map(it => it.timingSource).filter(Boolean));
+    note = '<div class="tl-note">Feedback times from ' + [srcs.has('eventlog') ? 'each grade item\'s event log' : '', srcs.has('page') ? 'the tool\'s own "Published" dates' : '', srcs.has('grades') ? 'the latest grade change' : ''].filter(Boolean).join(', ') + '.</div>';
+  } else note = '';
+  html += '<div class="tl" data-tl="' + T.key + '">' + timelineHead(r, T) + '<div class="tl-svg"></div>' + note + '</div>';
+  return html;
+}
+
+function timelineHead(r, T) {
+  const items = r.det.items[T.key];
+  const days = toolTurnDays(r, T.key);
+  const med = median(days);
+  const k = sumKinds(items);
+  const instr = []; items.forEach(it => instr.push(...it.instrDays));
+  const dated = items.filter(it => it.due || it.end);
+  const never = dated.filter(it => (it.due || it.end) < Date.now() && (it.submitted || 0) > 0 && !(it.evaluated > 0)).length;
+  const waiting = items.reduce((t, it) => t + (it.awaiting || 0), 0);
+  let p;
+  if (!days.length) p = items.some(it => it.evaluated > 0) ? 'Items have been evaluated, but there are no due dates to measure feedback time from.' : 'No grades or feedback found for these items yet.';
+  else {
+    p = 'Students got a grade or feedback a median of <b>' + fmtDays(med) + '</b> after it was due (' + kindText(k) + ').';
+    if (humanCount(k) && (k.auto || k.system)) p += ' Instructor-graded only: <b>' + fmtDays(median(instr)) + '</b>.';
+    const late = instr.filter(d => d > 7).length;
+    if (late) p += ' ' + late + ' instructor grade' + (late === 1 ? ' came' : 's came') + ' more than a week after the due date.';
+  }
+  if (T.key === 'dropbox' || T.key === 'quiz') p += waiting ? ' <b>' + waiting + '</b> submission' + (waiting === 1 ? ' is' : 's are') + ' still waiting to be evaluated.' : (days.length ? ' Nothing is waiting to be evaluated.' : '');
+  if (never) p += ' <b>' + never + '</b> past-due item' + (never === 1 ? ' has' : 's have') + ' submissions and nothing evaluated.';
+  if (T.key === 'discussion') {
+    const thr = items.reduce((t, it) => t + (it.threads || 0), 0), ans = items.reduce((t, it) => t + (it.answered || 0), 0);
+    const rd = median(items.map(it => it.replyDays));
+    if (thr) p += ' The instructor replied in <b>' + ans + ' of ' + thr + '</b> student threads' + (rd != null ? ', median first reply ' + fmtDays(rd) : '') + '.';
+  }
+  const dia = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1l5 5-5 5-5-5z" fill="#10151c"/></svg>';
+  const dot = c => '<svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="' + c + '"/></svg>';
+  const leg = [
+    '<span><svg width="22" height="8" viewBox="0 0 22 8"><rect x="0" y="1" width="22" height="6" rx="3" fill="#e3e9f0"/></svg>Open window</span>',
+    '<span>' + dia + 'Due</span>',
+    '<span><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="#3b78b5" fill-opacity=".6"/></svg>' + (T.key === 'discussion' ? 'Student post' : 'Student submission') + '</span>'
+  ];
+  if (T.key === 'discussion') leg.push('<span><svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" rx="1.5" fill="#1d4d7f"/></svg>Instructor reply</span>');
+  CONFIG.turnaround.forEach(b => leg.push('<span>' + dot('var(--' + b.key + '-mark)') + 'Instructor ' + b.label.toLowerCase() + '</span>'));
+  leg.push('<span><svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.5" fill="none" stroke="#5b6673" stroke-width="1.5"/></svg>Automatic grade</span>');
+  leg.push('<span><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="#5b6673" stroke-width="1.8" stroke-linecap="round"/></svg>System zero</span>');
+  return '<div class="tl-h"><div><h3>Timeline — due vs. feedback</h3><p>' + p + '</p></div></div><div class="legend">' + leg.join('') + '</div>';
+}
+
+/* ------------------------------ TIMELINE ------------------------------ */
+function drawTimelines(r, node) {
+  if (!r.det) return;
+  node.querySelectorAll('.tl[data-tl]').forEach(box => {
+    const tool = box.dataset.tl;
+    const host = box.querySelector('.tl-svg');
+    host.innerHTML = timelineSVG(r, tool, Math.max(760, host.clientWidth || box.clientWidth - 28 || 900));
+  });
+}
+
+function timelineSVG(r, tool, W) {
+  const items = r.det.items[tool].filter(it => it.due || it.end || it.start || it.subs.length || it.events.length);
+  if (!items.length) return '<div class="tl-empty">No dated activity to plot.</div>';
+  const now = Date.now();
+  const refOf = it => +(it.due || it.end || it.start || (it.events[0] && it.events[0].at) || 0);
+  const lanes = [...items].sort((a, b) => refOf(a) - refOf(b));
+
+  const core = [];
+  lanes.forEach(it => {
+    if (it.due) core.push(+it.due);
+    it.subs.forEach(s => core.push(+s.at));
+    it.events.forEach(e => core.push(+e.at));
+    it.replies.forEach(e => core.push(+e.at));
+  });
+  lanes.forEach(it => { if (!core.length) { if (it.start) core.push(+it.start); if (it.end) core.push(+it.end); } });
+  if (!core.length) return '<div class="tl-empty">No dated activity to plot.</div>';
+  let lo = Math.min(...core), hi = Math.max(...core);
+  lanes.forEach(it => {
+    if (it.start && +it.start < lo && lo - it.start < 21 * DAY) lo = +it.start;
+    if (it.end && +it.end > hi && it.end - hi < 21 * DAY) hi = +it.end;
+  });
+  if (lo < now && now - hi < 45 * DAY) hi = Math.max(hi, now);
+  const span = Math.max(hi - lo, 7 * DAY);
+  lo -= span * 0.03 + DAY / 2; hi += span * 0.03 + DAY / 2;
+
+  const LW = 230, RW = 74, X0 = LW, X1 = W - RW, top = 30, laneH = 30;
+  const H = top + lanes.length * laneH + 10;
+  const x = t => X0 + (t - lo) / (hi - lo) * (X1 - X0);
+  const clamp = v => Math.max(X0, Math.min(X1, v));
+  const parts = [];
+
+  // grid: weeks (faint), months (labels)
+  const wk = new Date(lo); wk.setHours(0, 0, 0, 0); wk.setDate(wk.getDate() - wk.getDay());
+  for (let t = +wk; t <= hi; t += 7 * DAY) if (t >= lo) parts.push('<line x1="' + x(t).toFixed(1) + '" x2="' + x(t).toFixed(1) + '" y1="' + (top - 4) + '" y2="' + (H - 6) + '" stroke="#eef1f5"/>');
+  const mo = new Date(lo); mo.setDate(1); mo.setHours(0, 0, 0, 0);
+  for (let d = new Date(mo); +d <= hi; d.setMonth(d.getMonth() + 1)) {
+    if (+d < lo) continue;
+    const xx = x(+d).toFixed(1);
+    parts.push('<line x1="' + xx + '" x2="' + xx + '" y1="' + (top - 8) + '" y2="' + (H - 6) + '" stroke="#dde3ea"/>');
+    parts.push('<text x="' + (+xx + 4) + '" y="' + (top - 12) + '" font-size="11" fill="#5b6673">' + d.toLocaleString('en-US', { month:'short' }) + (d.getMonth() === 0 ? ' ' + d.getFullYear() : '') + '</text>');
+  }
+  parts.push('<text x="' + (X1 + 8) + '" y="' + (top - 12) + '" font-size="10.5" fill="#8a94a1" letter-spacing=".05em">MEDIAN</text>');
+
+  lanes.forEach((it, i) => {
+    const y = top + i * laneH, cy = y + laneH / 2;
+    if (i % 2 === 0) parts.push('<rect x="0" y="' + y + '" width="' + W + '" height="' + laneH + '" fill="#fafbfc"/>');
+    const maxCh = Math.floor((LW - 18) / 6.4);
+    const lbl = it.name.length > maxCh ? it.name.slice(0, maxCh - 1) + '…' : it.name;
+    parts.push('<text x="6" y="' + (cy + 4) + '" font-size="12" fill="#10151c"><title>' + esc(it.name) + '</title>' + esc(lbl) + '</text>');
+
+    // open window
+    const ws = it.start ? clamp(x(+it.start)) : null, we = it.end ? clamp(x(+it.end)) : null;
+    if (ws != null || we != null) {
+      const a = ws != null ? ws : X0, b = we != null ? we : (it.due ? clamp(x(+it.due)) : X1);
+      if (b > a) parts.push('<g data-tip="' + esc('<b>' + esc(it.name) + '</b><br><span class=d>Open</span> ' + (fmtDT(it.start) || '—') + '<br><span class=d>Closes</span> ' + (fmtDT(it.end) || '—')) + '"><rect x="' + a.toFixed(1) + '" y="' + (cy - 4) + '" width="' + (b - a).toFixed(1) + '" height="8" rx="4" fill="#e3e9f0"/></g>');
+    }
+
+    // due -> median feedback connector
+    const ref = it.due || it.end;
+    if (ref && it.turn != null) {
+      const k = humanCount(it.kinds) ? turnKey(it.turn) : 'none';
+      const x1 = clamp(x(+ref)), x2 = clamp(x(+ref + it.turn * DAY));
+      parts.push('<line x1="' + x1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y1="' + cy + '" y2="' + cy + '" stroke="' + (k === 'none' ? '#8a94a1' : 'var(--' + k + '-mark)') + '" stroke-width="2" stroke-dasharray="3 3"/>');
+    }
+
+    // submissions / posts
+    it.subs.forEach(s => {
+      if (+s.at < lo || +s.at > hi) return;
+      const xx = x(+s.at).toFixed(1);
+      parts.push('<g data-tip="' + esc((tool === 'discussion' ? 'Student post' : 'Submitted') + (s.who ? ' — <b>' + esc(s.who) + '</b>' : '') + '<br>' + fmtDT(s.at) + lateText(s.at, it.due)) + '"><circle cx="' + xx + '" cy="' + (cy - 6) + '" r="3.2" fill="#3b78b5" fill-opacity=".55"/><circle cx="' + xx + '" cy="' + (cy - 6) + '" r="7" fill="transparent"/></g>');
+    });
+
+    // instructor discussion replies
+    it.replies.forEach(rp => {
+      if (+rp.at < lo || +rp.at > hi) return;
+      const xx = x(+rp.at);
+      parts.push('<g data-tip="' + esc('Instructor reply' + (rp.who ? ' — <b>' + esc(rp.who) + '</b>' : '') + '<br>' + fmtDT(rp.at)) + '"><rect x="' + (xx - 3.5).toFixed(1) + '" y="' + (cy + 2.5) + '" width="7" height="7" rx="1.5" fill="#1d4d7f" stroke="#fff" stroke-width="1"/><circle cx="' + xx.toFixed(1) + '" cy="' + (cy + 6) + '" r="7" fill="transparent"/></g>');
+    });
+
+    // grade / feedback events
+    it.events.forEach(e => {
+      if (+e.at < lo || +e.at > hi) return;
+      const xx = x(+e.at).toFixed(1);
+      const who = e.uid && r.det.names.get(e.uid) ? esc(r.det.names.get(e.uid)) : e.uname ? esc(e.uname) : '';
+      const by = e.by ? ' by ' + esc(e.by) : '';
+      if (e.kind === 'system') {
+        const xn = +xx, yy = cy + 6;
+        parts.push('<g data-tip="' + esc('System zero' + (e.by ? ' by ' + esc(e.by) : '') + (who ? '<br><span class=d>Student</span> ' + who : '') + '<br>' + fmtDT(e.at) + (e.grade ? '<br><span class=d>Grade</span> ' + esc(e.grade) : '')) + '"><path d="M' + (xn - 3).toFixed(1) + ' ' + (yy - 3) + 'l6 6M' + (xn + 3).toFixed(1) + ' ' + (yy - 3) + 'l-6 6" stroke="#5b6673" stroke-width="1.8" stroke-linecap="round"/><circle cx="' + xx + '" cy="' + yy + '" r="7" fill="transparent"/></g>');
+      } else if (e.kind === 'auto') {
+        parts.push('<g data-tip="' + esc('Graded automatically' + (who ? ' — ' + who : '') + '<br>' + fmtDT(e.at) + (e.grade ? '<br><span class=d>Grade</span> ' + esc(e.grade) : '')) + '"><circle cx="' + xx + '" cy="' + (cy + 6) + '" r="3.2" fill="#fff" stroke="#5b6673" stroke-width="1.4"/><circle cx="' + xx + '" cy="' + (cy + 6) + '" r="7" fill="transparent"/></g>');
+      } else {
+        const k = turnKey(e.days);
+        const col = e.days == null ? '#5b6673' : 'var(--' + k + '-mark)';
+        parts.push('<g data-tip="' + esc((e.kind === 'staff' ? 'Graded by other staff' : 'Instructor grade / feedback') + by + (who ? '<br><span class=d>Student</span> ' + who : '') + '<br>' + fmtDT(e.at) + (e.days != null ? '<br><b>' + fmtDays(e.days) + '</b> after due' : '') + (e.grade ? '<br><span class=d>Grade</span> ' + esc(e.grade) : '')) + '"><circle cx="' + xx + '" cy="' + (cy + 6) + '" r="4.2" fill="' + col + '" stroke="#fff" stroke-width="2"/><circle cx="' + xx + '" cy="' + (cy + 6) + '" r="8" fill="transparent"/></g>');
+      }
+    });
+
+    // due diamond on top
+    if (it.due && +it.due >= lo && +it.due <= hi) {
+      const xx = x(+it.due);
+      parts.push('<g data-tip="' + esc('<b>' + esc(it.name) + '</b><br><span class=d>Due</span> ' + fmtDT(it.due) + '<br>' + (it.submitted != null ? it.submitted + (it.n ? ' of ' + it.n : '') + ' submitted · ' : '') + (it.evaluated != null ? it.evaluated + ' evaluated' : '')) + '"><path d="M' + xx.toFixed(1) + ' ' + (cy - 6) + 'l6 6-6 6-6-6z" fill="#10151c" stroke="#fff" stroke-width="1.5"/></g>');
+    }
+
+    // median badge
+    const auto = it.turn != null && !humanCount(it.kinds);
+    const k = it.turn == null ? 'none' : auto ? 'blue' : turnKey(it.turn);
+    const txt = it.turn == null ? (it.evaluated > 0 ? '✓' : '—') : auto ? 'auto' : shortDays(it.turn);
+    const fill = { green:'#e7f4ec', yellow:'#fbf3cf', orange:'#fce7d5', red:'#fcebe9', none:'#f0f2f5', blue:'#e8eff6' }[k];
+    const ink  = { green:'#146c43', yellow:'#7a6300', orange:'#a2500a', red:'#a52a1f', none:'#5b6673', blue:'#1d4d7f' }[k];
+    parts.push('<rect x="' + (X1 + 10) + '" y="' + (cy - 10) + '" width="50" height="20" rx="10" fill="' + fill + '"/><text x="' + (X1 + 35) + '" y="' + (cy + 4) + '" text-anchor="middle" font-size="11.5" font-weight="600" fill="' + ink + '">' + esc(txt) + '</text>');
+  });
+
+  // today
+  if (now >= lo && now <= hi) {
+    const xx = x(now).toFixed(1);
+    parts.push('<line x1="' + xx + '" x2="' + xx + '" y1="' + (top - 6) + '" y2="' + (H - 6) + '" stroke="#1d4d7f" stroke-width="1.5" stroke-dasharray="4 3"/>');
+    parts.push('<text x="' + xx + '" y="' + (top - 1) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4d7f">TODAY</text>');
+  }
+
+  return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Timeline of due dates, submissions and instructor feedback" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif">' + parts.join('') + '</svg>';
+}
+function lateText(at, due) {
+  if (!due) return '';
+  const d = (at - due) / DAY;
+  return d > 0.01 ? '<br><span class=d>' + fmtDays(d) + ' late</span>' : '';
+}
+
+/* tooltip */
+(function tips() {
+  const tip = $('tip');
+  document.addEventListener('mouseover', e => {
+    const g = e.target.closest && e.target.closest('[data-tip]');
+    if (!g) { tip.style.display = 'none'; return; }
+    tip.innerHTML = g.getAttribute('data-tip');
+    tip.style.display = 'block';
+  });
+  document.addEventListener('focusin', e => {
+    const g = e.target.closest && e.target.closest('[data-tip]');
+    if (!g) { tip.style.display = 'none'; return; }
+    tip.innerHTML = g.getAttribute('data-tip');
+    tip.style.display = 'block';
+    const b = g.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8)) + 'px';
+    tip.style.top = (b.bottom + h + 8 > window.innerHeight ? b.top - h - 6 : b.bottom + 6) + 'px';
+  });
+  document.addEventListener('focusout', () => { tip.style.display = 'none'; });
+  document.addEventListener('mousemove', e => {
+    if (tip.style.display !== 'block') return;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let l = e.clientX + 14, t = e.clientY + 14;
+    if (l + w > window.innerWidth - 8) l = e.clientX - w - 14;
+    if (t + h > window.innerHeight - 8) t = e.clientY - h - 14;
+    tip.style.left = l + 'px'; tip.style.top = t + 'px';
+  });
+})();
+
+function applySearch() {
+  const q = state.search.trim().toLowerCase();
+  let shown = 0;
+  for (const r of state.shown) {
+    const node = document.querySelector('.course[data-id="' + r.c.id + '"]');
+    if (!node) continue;
+    const fac = r.sum && r.sum.roster && isList(r.sum.roster.faculty) ? r.sum.roster.faculty.map(f => f.name).join(' ') : '';
+    const hit = !q || (r.c.name + ' ' + r.c.code + ' ' + r.c.termName + ' ' + r.c.deptName + ' ' + fac).toLowerCase().includes(q);
+    node.hidden = !hit;
+    if (hit) shown++;
+  }
+  $('emptyRow').hidden = shown > 0;
+}
+
+/* ------------------------------- EXPORTS ------------------------------- */
+function exportRows() {
+  const courses = [], items = [];
+  for (const r of state.shown) {
+    const c = r.c, s = r.sum;
+    const fac = s && s.roster && isList(s.roster.faculty) ? s.roster.faculty.map(f => f.name).join('; ') : '';
+    const n = k => s && isList(s[k]) ? s[k].length : '';
+    courses.push({
+      Term:c.termName, Department:c.deptName, Course:c.name, Code:c.code, OrgUnitId:c.id, Instructor:fac,
+      Students: r.det && r.det.N != null ? r.det.N : '',
+      Dropbox:n('folders'), Discussions:n('topics'), Quizzes:n('quizzes'), GradeItems:n('grades'),
+      InstructorMedianFeedbackDays: r.det ? round1(median(courseTurnDays(r))) : '',
+      DetailsLoaded: r.det ? 'Yes' : 'No'
+    });
+    if (!r.det) continue;
+    for (const T of TOOLS) for (const it of r.det.items[T.key]) {
+      items.push({
+        Term:c.termName, Department:c.deptName, Course:c.name, Code:c.code, OrgUnitId:c.id, Instructor:fac,
+        Tool:T.name, Item:it.name, ItemId:it.id,
+        Start:fmtDT(it.start), Due:fmtDT(it.due), End:fmtDT(it.end),
+        Students: it.n == null ? '' : it.n,
+        Submitted: it.submitted == null ? '' : it.submitted,
+        Evaluated: it.evaluated == null ? '' : it.evaluated,
+        Awaiting: it.awaiting == null ? '' : it.awaiting,
+        InstructorReplies: it.tool === 'discussion' ? it.replies.length : '',
+        StudentThreadsAnswered: it.tool === 'discussion' && it.threads != null ? it.answered + ' of ' + it.threads : '',
+        Source: it.tool === 'grades' ? (TOOLS.find(t => t.key === it.source) || { name:'Manual entry' }).name : '',
+        FirstFeedback: fmtDT(it.firstFb), LastFeedback: fmtDT(it.lastFb),
+        MedianFeedbackDays: round1(it.turn),
+        InstructorMedianDays: round1(it.instrTurn),
+        InstructorGrades: humanCount(it.kinds), AutomaticGrades: it.kinds.auto || 0, SystemZeros: it.kinds.system || 0,
+        TimingFrom: { eventlog:'Grade event log', grades:'Latest grade change', page:'Published dates' }[it.timingSource] || '',
+        Link: it.url
+      });
+    }
+  }
+  return { courses, items };
+}
+const round1 = v => v == null ? '' : Math.round(v * 10) / 10;
+function stamp() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function exportCSV() {
+  const { courses, items } = exportRows();
+  const rows = items.length ? items : courses;
+  if (!rows.length) return;
+  const cols = Object.keys(rows[0]);
+  const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [cols.map(q).join(',')].concat(rows.map(r => cols.map(c => q(r[c])).join(',')));
+  download(new Blob(['﻿' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }), 'brightspace_tool_usage_' + stamp() + '.csv');
+  if (!items.length) setBanner('info', 'Exported the course list only', 'Open courses or press Load all details to include every item.');
+}
+
+/* ---- minimal XLSX writer (store-only zip, no dependencies) ---- */
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder();
+  const u16 = n => [n & 255, (n >>> 8) & 255];
+  const u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  const bytes = arr => new Uint8Array(arr);
+  const join = list => { const out = new Uint8Array(list.reduce((n, c) => n + c.length, 0)); let p = 0; for (const c of list) { out.set(c, p); p += c.length; } return out; };
+  const local = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const nameBytes = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const head = bytes([].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0)));
+    local.push(head, nameBytes, data);
+    central.push(bytes([].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset))), nameBytes);
+    offset += head.length + nameBytes.length + data.length;
+  }
+  const cd = join(central);
+  const end = bytes([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cd.length), u32(offset), u16(0)));
+  return join([join(local), cd, end]);
+}
+const xesc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+function colRef(i) { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function sheetXml(header, rows) {
+  const line = (cells, rowNum) => '<row r="' + rowNum + '">' + cells.map((v, i) => {
+    const ref = colRef(i) + rowNum;
+    if (typeof v === 'number' && Number.isFinite(v)) return '<c r="' + ref + '"><v>' + v + '</v></c>';
+    return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(v) + '</t></is></c>';
+  }).join('') + '</row>';
+  const body = [line(header, 1)].concat(rows.map((r, i) => line(r, i + 2))).join('');
+  const cols = '<cols>' + header.map((h, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.min(46, Math.max(11, String(h).length + 4)) + '"/>').join('') + '</cols>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + cols + '<sheetData>' + body + '</sheetData></worksheet>';
+}
+function exportXLSX() {
+  const { courses, items } = exportRows();
+  if (!courses.length) return;
+  const sheets = [];
+  const add = (name, rows) => { if (!rows.length) return; const header = Object.keys(rows[0]); sheets.push({ name, header, rows: rows.map(r => header.map(h => r[h])) }); };
+  add('Courses', courses);
+  add('Items', items);
+  const files = [
+    { name:'[Content_Types].xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+    { name:'_rels/.rels', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name:'xl/workbook.xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+      sheets.map((s, i) => '<sheet name="' + xesc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' },
+    { name:'xl/_rels/workbook.xml.rels', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '</Relationships>' }
+  ];
+  sheets.forEach((s, i) => files.push({ name:'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s.header, s.rows) }));
+  download(new Blob([zipStore(files)], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'brightspace_tool_usage_' + stamp() + '.xlsx');
+  if (!items.length) setBanner('info', 'Exported the course list only', 'Open courses or press Load all details to include every item.');
+}
+
+/* ------------------------------ UI PLUMBING ------------------------------ */
+function setBanner(kind, title, html) {
+  const d = document.createElement('div');
+  d.className = 'banner ' + kind;
+  d.innerHTML = '<b>' + esc(title) + '</b>' + (html || '');
+  $('banners').appendChild(d);
+}
+function clearBanners() { $('banners').innerHTML = ''; }
+
+let lastTick = 0;
+function setScan(msg) { $('scanMsg').textContent = msg; tick(true); }
+function note(msg) { if (state.running) $('scanMsg').textContent = msg; }
+function bump() { state.stats.done++; tick(false); }
+function tick(force) {
+  const now = Date.now();
+  if (!force && now - lastTick < 120) return;
+  lastTick = now;
+  const s = state.stats;
+  if (s.total) $('scanCount').innerHTML = '<b>' + s.done.toLocaleString() + '</b> / ' + s.total.toLocaleString();
+  $('scanBar').style.width = s.total ? Math.round((s.done / s.total) * 100) + '%' : '0%';
+  const elapsed = (now - state.t0) / 1000;
+  const rate = elapsed > 0.5 ? s.done / elapsed : 0;
+  const left = Math.max(0, s.total - s.done);
+  const bits = [];
+  if (rate > 0) bits.push(rate.toFixed(1) + ' /sec');
+  if (rate > 0.2 && left) bits.push('about ' + fmtSecs(left / rate) + ' left');
+  $('scanRate').textContent = bits.join(' · ');
+  $('scanCalls').textContent = net.calls.toLocaleString() + ' requests · ' + net.n + ' at a time';
+}
+
+async function loadTerms(force) {
+  if (state.running) return;
+  state.shown = [];
+  $('resCard').hidden = true; $('refetchBtn').hidden = true; $('retryBtn').hidden = true;
+  $('runBtn').disabled = true;
+  ['term', 'dept', 'course', 'fac'].forEach(k => { P[k].picked.clear(); P[k].btn.disabled = true; P[k].picksEl.innerHTML = ''; });
+  P.term.label.textContent = 'Finding your terms…';
+  $('mineCount').textContent = 'Reading your courses…';
+  if (force) state.mine = null;
+
+  let mine = null;
+  try { mine = await loadMine(force); }
+  catch (e) { state.running = false; $('progCard').hidden = true; $('cancelBtn').hidden = true; setBanner('bad', 'Couldn\'t read your course list', esc(e.message || String(e))); }
+
+  $('retryBtn').hidden = false;
+  if (!mine) {
+    P.term.label.textContent = 'No terms available';
+    $('mineCount').textContent = '';
+    if (state.cancelled) setBanner('info', 'Stopped', 'The course list didn\'t finish. Press Reload my course list to try again.');
+    return;
+  }
+  if (!mine.length) {
+    P.term.label.textContent = 'No terms available';
+    $('mineCount').textContent = '';
+    setBanner('warn', 'No courses found', 'Your Brightspace account isn\'t attached to any active course offerings, so there\'s nothing to scan.');
+    return;
+  }
+  if (state.unread) setBanner('warn', state.unread + ' of your courses couldn\'t be read', 'Brightspace wouldn\'t return details for them, so they\'re missing from the lists below.');
+
+  const terms = termOptions().length;
+  $('mineCount').textContent = mine.length + ' active course' + (mine.length === 1 ? '' : 's') + ' · ' + terms + ' term' + (terms === 1 ? '' : 's') + (state.inactive ? ' · ' + state.inactive + ' inactive skipped' : '');
+  $('footRight').textContent = (state.demo ? 'demo mode' : 'session auth') + ' · ' + mine.length + ' courses · ' + terms + ' terms';
+  cascade();
+}
+
+/* ------------------------------- DEMO MODE ------------------------------- */
+const DEMO = (() => {
+  const NOW = Date.now();
+  const terms = [
+    { id:'14210', name:'Fall 2026-FULL Semester',     startAgo:105 },
+    { id:'14180', name:'Summer 2026 - 7 Wk Session',  startAgo:190 },
+    { id:'13990', name:'Spring 2026-FULL Semester',   startAgo:320 }
+  ];
+  const depts = [
+    { id:'9101', name:'Computer Technology', subj:['CPT', 'IST'] },
+    { id:'9102', name:'English',             subj:['ENG'] },
+    { id:'9103', name:'Mathematics',         subj:['MAT'] },
+    { id:'9104', name:'Nursing',             subj:['NUR'] }
+  ];
+  const TITLES = { CPT:['Intro to Computers','Microcomputer Applications','Programming Design','Web Site Design'], IST:['Data Communications','Network Security'],
+                   ENG:['English Composition I','English Composition II','Technical Writing'], MAT:['College Algebra','Precalculus','Statistics'], NUR:['Fundamentals of Nursing','Pharmacology'] };
+  const FIRST = ['Jamari','Lydia','Jackson','Shaquita','Elideth','Aiden','Elana','Roger','Corey','Kinsey','Ephraim','Tajara','Kennedy','Maya','Noah','Ava','Liam','Zoe','Mason','Chloe','Ethan','Isla','Caleb','Nora','Owen','Ruby','Levi','Hazel','Miles','Ivy'];
+  const LAST  = ['Anderson','Barker','Beckham','Brooks','Clements','Steele','Largent','Robinson','McDowell','Gause','Timmons','Keith','Randle','Rivera','Coleman','Price','Hughes','Ward','Foster','Bailey'];
+  const FAC   = ['Marcus Reyes','Adaeze Okafor','Thanh Nguyen','Danielle Brooks','Sofia Alvarez','Jae Kim','Ravi Patel','Erin Sullivan'];
+
+  let seed = 11;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const courses = [];
+  let oid = 1275700;
+  terms.forEach((t, ti) => depts.forEach(d => {
+    const n = 3 + Math.floor(rnd() * 3);
+    for (let i = 0; i < n; i++) {
+      const subj = d.subj[Math.floor(rnd() * d.subj.length)];
+      const title = TITLES[subj][Math.floor(rnd() * TITLES[subj].length)];
+      const num = 100 + Math.floor(rnd() * 180);
+      const sect = ['D01','H01','I01','W01','W02'][Math.floor(rnd() * 5)];
+      const id = String(oid++);
+      courses.push({ Identifier:id, Name:title + ' (' + subj + '-' + num + '-' + sect + ')', Code:subj + '-' + num + '-' + sect + '-' + t.id,
+        IsActive: rnd() > 0.08, Semester:{ Identifier:t.id, Name:t.name }, Department:{ Identifier:d.id, Name:d.name },
+        termStart: NOW - t.startAgo * DAY, subj });
+    }
+  }));
+  const byId = new Map(courses.map(c => [c.Identifier, c]));
+  const models = new Map();
+
+  function model(ou) {
+    if (models.has(ou)) return models.get(ou);
+    const c = byId.get(String(ou));
+    if (!c) return null;
+    let s = Number(ou) * 7919 % 2147483647;
+    const R = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const T0 = (() => { const d = new Date(c.termStart); d.setHours(0, 0, 0, 0); return +d; })();
+    const at18 = t => { const d = new Date(t); d.setHours(18, 0, 0, 0); return +d; };
+    const persona = Number(ou) % 4;                      // 0 fast · 1 steady · 2 slow · 3 behind
+    const LAG = [[0.4, 2.5], [2, 6], [7, 19], [1, 5]][persona];
+    const lag = () => (LAG[0] + R() * (LAG[1] - LAG[0])) * DAY;
+
+    const nStu = 14 + Math.floor(R() * 14);
+    const stu = [];
+    for (let i = 0; i < nStu; i++) {
+      const f = FIRST[(i * 7 + Number(ou)) % FIRST.length], l = LAST[(i * 3 + Number(ou)) % LAST.length];
+      stu.push({ id:String(800000 + (Number(ou) % 1000) * 40 + i), name:f + ' ' + l, user:(f + l).toLowerCase() + (i % 3 ? i : ''), wd: i >= nStu - 2 });
+    }
+    const noFac = Number(ou) % 13 === 0;
+    const fn = FAC[Number(ou) % FAC.length];
+    const fac = { id:String(60000 + Number(ou) % FAC.length), name:fn, user:fn.replace(/\s+/g, '').toLowerCase() };
+    const grades = [];
+    let gid = 3186000 + (Number(ou) % 1000) * 60;
+    const gradeItem = (name, toolItemId, extra) => { const g = Object.assign({ Id:++gid, Name:name, GradeType:'Numeric', MaxPoints:100, AssociatedTool: toolItemId ? { ToolId:1000, ToolItemId:toolItemId } : null, values:new Map(), events:[] }, extra || {}); grades.push(g); return g; };
+    const grade = (g, st, when, by, pts) => { g.events.push({ by, at:when, user:st.user, grade:pts }); g.values.set(st.id, { pts, at:when, by:by === st.user ? st.id : by === fac.user ? fac.id : '1' }); };
+
+    // Dropbox
+    const folders = [];
+    const FT = ['Word Project','Excel Project','PowerPoint Project','Access Project','Research Paper','Case Study','Lab Report'];
+    const nF = 4 + Math.floor(R() * 3);
+    for (let i = 0; i < nF; i++) {
+      const due = at18(T0 + (16 + i * 13) * DAY);
+      if (due > NOW + 25 * DAY) break;
+      const f = { Id:686300 + (Number(ou) % 1000) * 20 + i, Name:c.subj + ' ' + FT[i] + (i < 3 ? ' - NO LATE SUBMISSIONS ACCEPTED' : ''), start:T0, due, end:due, hidden:false, subs:new Map(), fb:new Map(), gradeItemId:null };
+      const linked = i !== 1;
+      const g = linked ? gradeItem(f.Name, null) : null;
+      if (g) f.gradeItemId = g.Id;
+      const never = persona === 3 && i % 3 === 2;
+      const batch = due + lag();
+      stu.forEach(st => {
+        if (R() < (due < NOW ? 0.86 : 0.35)) {
+          const sub = due - R() * 6 * DAY;
+          if (sub > NOW) return;
+          f.subs.set(st.id, sub);
+          const fb = batch + R() * 0.5 * DAY;
+          if (!never && fb < NOW && !noFac) {
+            f.fb.set(st.id, fb);
+            if (g) { const p = 60 + Math.round(R() * 40); grade(g, st, fb, fac.user, p); if (R() < 0.12) grade(g, st, fb + (1 + R() * 4) * DAY, fac.user, Math.min(100, p + 5)); }
+          }
+        } else if (due < NOW && g) { if (i % 2 === 0) grade(g, st, due, 'D2LSupport', 0); else if (R() < 0.4 && batch < NOW && !never && !noFac) grade(g, st, batch, fac.user, 0); }
+      });
+      folders.push(f);
+    }
+    folders.push({ Id:686399 + Number(ou) % 1000, Name:'Instructor Answer Key', start:T0, due:null, end:null, hidden:true, subs:new Map(), fb:new Map(), gradeItemId:null });
+
+    // Discussions
+    const forums = [{ ForumId:77000 + (Number(ou) % 1000) * 5, Name:'Student Class Discussions' }, { ForumId:77001 + (Number(ou) % 1000) * 5, Name:'Questions' }];
+    const topics = [];
+    let pid = 3447000 + (Number(ou) % 1000) * 900, tid = 3447000 + (Number(ou) % 1000) * 900;
+    const replyP = [0.85, 0.55, 0.15, 0.35][persona];
+    const TT = ['Meet your Classmates','Muddiest Point','Ethics in Technology','Career Exploration'];
+    const nT = 3 + Math.floor(R() * 2);
+    for (let j = 0; j < nT; j++) {
+      const due = at18(T0 + (5 + j * 21) * DAY);
+      if (due > NOW + 20 * DAY) break;
+      const t = { TopicId:591950 + (Number(ou) % 1000) * 10 + j, ForumId:forums[0].ForumId, Name:TT[j], StartDate:T0, EndDate:T0 + 108 * DAY, DueDate:due, ScoreOutOf:100, posts:[] };
+      const g = gradeItem(j === 0 ? 'Meet Classmates' : TT[j], t.TopicId);
+      stu.forEach(st => {
+        if (R() < (due < NOW ? 0.82 : 0.3)) {
+          const pAt = T0 + R() * (due - T0);
+          if (pAt > NOW) return;
+          const th = ++tid;
+          t.posts.push({ PostId:++pid, ThreadId:th, ParentPostId:null, PostingUserId:st.id, PostingUserDisplayName:st.name, DatePosted:pAt });
+          if (R() < 0.5) { const o = stu[Math.floor(R() * stu.length)]; const ra = pAt + R() * 3 * DAY; if (ra < NOW) t.posts.push({ PostId:++pid, ThreadId:th, ParentPostId:pid - 1, PostingUserId:o.id, PostingUserDisplayName:o.name, DatePosted:ra }); }
+          if (!noFac && R() < replyP) { const ra = pAt + lag() * 0.6; if (ra < NOW) t.posts.push({ PostId:++pid, ThreadId:th, ParentPostId:pid - 1, PostingUserId:fac.id, PostingUserDisplayName:fac.name, DatePosted:ra }); }
+          const gAt = due + lag();
+          if (!noFac && gAt < NOW && !(persona === 3 && j === 2)) grade(g, st, gAt, fac.user, 70 + Math.round(R() * 30));
+        } else if (due < NOW && j > 0) grade(g, st, due, 'D2LSupport', 0);
+      });
+      topics.push(t);
+    }
+    const qt = { TopicId:591990 + (Number(ou) % 1000) * 10, ForumId:forums[1].ForumId, Name:'I have a question…', StartDate:T0, EndDate:T0 + 108 * DAY, DueDate:null, ScoreOutOf:0, posts:[] };
+    for (let k = 0; k < 4; k++) {
+      const st = stu[k * 3 % stu.length], pAt = T0 + R() * Math.min(NOW - T0, 90 * DAY), th = ++tid;
+      qt.posts.push({ PostId:++pid, ThreadId:th, ParentPostId:null, PostingUserId:st.id, PostingUserDisplayName:st.name, DatePosted:pAt });
+      if (!noFac && R() < replyP + 0.15) { const ra = pAt + lag() * 0.4; if (ra < NOW) qt.posts.push({ PostId:++pid, ThreadId:th, ParentPostId:pid - 1, PostingUserId:fac.id, PostingUserDisplayName:fac.name, DatePosted:ra }); }
+    }
+    topics.push(qt);
+
+    // Quizzes
+    const quizzes = [];
+    const QT = ['Getting Started Enrollment Verification Quiz','Windows Chapter: Background Knowledge Check','Written Response Quiz','Word Chapter 1: Knowledge Check','Excel Chapter 1: Knowledge Check','History Quiz 1','PowerPoint Chapter 1: Knowledge Check'];
+    const nQ = 4 + Math.floor(R() * 3);
+    let aid = 900000 + (Number(ou) % 1000) * 2000;
+    for (let k = 0; k < nQ; k++) {
+      const due = at18(T0 + (4 + k * 14) * DAY);
+      if (due > NOW + 20 * DAY) break;
+      const q = { QuizId:1188220 + (Number(ou) % 1000) * 10 + k, Name:QT[k], IsActive:true, StartDate:T0, EndDate:T0 + 109 * DAY, DueDate:due, attempts:[] };
+      const g = gradeItem(QT[k], null); q.GradeItemId = g.Id;
+      const manual = k === 2;
+      stu.forEach(st => {
+        if (R() < (due < NOW ? 0.9 : 0.4)) {
+          const done = due - R() * 5 * DAY;
+          if (done > NOW) return;
+          const gAt = manual ? due + lag() : done;
+          const graded = !manual || (gAt < NOW && !noFac && persona !== 3);
+          q.attempts.push({ AttemptId:++aid, UserId:Number(st.id), AttemptNumber:1, IsGraded:graded, Completed:done });
+          if (graded) grade(g, st, gAt, manual ? fac.user : st.user, 70 + Math.round(R() * 30));
+          if (!manual && R() < 0.2) { const d2 = done + R() * 2 * DAY; if (d2 < NOW) { q.attempts.push({ AttemptId:++aid, UserId:Number(st.id), AttemptNumber:2, IsGraded:true, Completed:d2 }); grade(g, st, d2, st.user, 100); } }
+        } else if (due < NOW) grade(g, st, due, 'D2LSupport', 0);
+      });
+      quizzes.push(q);
+    }
+    quizzes.push({ QuizId:1188299 + Number(ou) % 1000, Name:'Practice Quiz (draft)', IsActive:false, attempts:[] });
+
+    // Manual grade items
+    const part = gradeItem('Participation', null);
+    const pAt = T0 + 60 * DAY;
+    if (pAt < NOW && !noFac) stu.forEach(st => grade(part, st, pAt + R() * DAY, fac.user, 80 + Math.round(R() * 20)));
+    gradeItem('Course Evaluation (Bonus)', null);
+
+    const m = { c, stu, fac, noFac, folders, forums, topics, quizzes, grades, gradeById:new Map(grades.map(g => [String(g.Id), g])) };
+    models.set(ou, m);
+    return m;
+  }
+  return { terms, courses, byId, model };
+})();
+
+const iso = t => t == null ? null : new Date(t).toISOString();
+const MONABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDemo = t => { const d = new Date(t); let h = d.getHours(), ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return MONABBR[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + ' ' + h + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap; };
+
+async function demoJSON(path) {
+  await sleep(12 + Math.random() * 20);
+  net.calls++;
+  const p = path.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+  if (/\/d2l\/api\/versions\/$/.test(p)) return [{ ProductCode:'lp', LatestVersion:'1.52' }, { ProductCode:'le', LatestVersion:'1.86' }];
+  if (/users\/whoami/.test(p)) return { Identifier:'9999', FirstName:'Demo', LastName:'Admin' };
+  if (/myenrollments/.test(p)) return { PagingInfo:{ HasMoreItems:false }, Items: DEMO.courses.map(c => ({ OrgUnit:{ Id:c.Identifier, Name:c.Name, Code:c.Code, Type:{ Id:3 } } })) };
+  let m;
+  if ((m = p.match(/\/lp\/[^/]+\/courses\/(\d+)$/))) { const c = DEMO.byId.get(m[1]); return c ? { Identifier:c.Identifier, Name:c.Name, Code:c.Code, IsActive:c.IsActive, Semester:c.Semester, Department:c.Department } : null; }
+  if ((m = p.match(/enrollments\/orgUnits\/(\d+)\/users\/$/))) {
+    const M = DEMO.model(m[1]);
+    const items = M.stu.filter(s => !s.wd).map(s => ({ User:{ Identifier:s.id, DisplayName:s.name }, Role:{ Id:110, Name:'Student' } }));
+    if (!M.noFac) items.unshift({ User:{ Identifier:M.fac.id, DisplayName:M.fac.name }, Role:{ Id:109, Name:'Faculty' } });
+    items.push({ User:{ Identifier:'9999', DisplayName:'Demo Admin' }, Role:{ Id:101, Name:'Administrator' } });
+    return { PagingInfo:{ HasMoreItems:false }, Items:items };
+  }
+  const ouM = p.match(/\/le\/[^/]+\/(\d+)\/(.*)$/);
+  if (!ouM) return null;
+  const M = DEMO.model(ouM[1]); if (!M) return null;
+  const rest = ouM[2];
+  if (rest === 'classlist/') return [...M.stu.filter(s => !s.wd).map(s => ({ Identifier:s.id, Username:s.user, DisplayName:s.name })), { Identifier:M.fac.id, Username:M.fac.user, DisplayName:M.fac.name }];
+  if (rest === 'dropbox/folders/') return M.folders.map(f => ({ Id:f.Id, Name:f.Name, IsHidden:f.hidden, DueDate:iso(f.due), Availability:{ StartDate:iso(f.start), EndDate:iso(f.end) }, GradeItemId:f.gradeItemId, TotalUsers:M.stu.length, TotalUsersWithSubmissions:f.subs.size, TotalUsersWithFeedback:f.fb.size, Assessment:{ ScoreDenominator:100 } }));
+  if ((m = rest.match(/^dropbox\/folders\/(\d+)\/submissions\/$/))) {
+    const f = M.folders.find(x => String(x.Id) === m[1]); if (!f) return [];
+    return M.stu.map(st => {
+      const sub = f.subs.get(st.id), fb = f.fb.has(st.id);
+      return { Entity:{ DisplayName:st.name, EntityId:Number(st.id), EntityType:'User' }, Status: fb ? 3 : sub ? 1 : 0, Feedback: fb ? { Score:90 } : null, Submissions: sub ? [{ Id:1, SubmissionDate:iso(sub) }] : [] };
+    });
+  }
+  if (rest === 'discussions/forums/') return M.forums.map(f => ({ ForumId:f.ForumId, Name:f.Name, IsHidden:false }));
+  if ((m = rest.match(/^discussions\/forums\/(\d+)\/topics\/$/))) return M.topics.filter(t => String(t.ForumId) === m[1]).map(t => ({ TopicId:t.TopicId, ForumId:t.ForumId, Name:t.Name, IsHidden:false, StartDate:iso(t.StartDate), EndDate:iso(t.EndDate), DueDate:iso(t.DueDate), ScoreOutOf:t.ScoreOutOf, ScoringType: t.ScoreOutOf ? 1 : 0 }));
+  if ((m = rest.match(/^discussions\/forums\/(\d+)\/topics\/(\d+)\/posts\/$/))) { const t = M.topics.find(x => String(x.TopicId) === m[2]); return t ? t.posts.map(x => Object.assign({}, x, { DatePosted:iso(x.DatePosted), IsDeleted:false })) : []; }
+  if (rest === 'quizzes/') return { Objects: M.quizzes.map(q => ({ QuizId:q.QuizId, Name:q.Name, IsActive:q.IsActive, StartDate:iso(q.StartDate), EndDate:iso(q.EndDate), DueDate:iso(q.DueDate), GradeItemId:q.GradeItemId || null })), Next:null };
+  if ((m = rest.match(/^quizzes\/(\d+)\/attempts\/$/))) { const q = M.quizzes.find(x => String(x.QuizId) === m[1]); return { Objects: q ? q.attempts.map(a => Object.assign({}, a, { Completed:iso(a.Completed) })) : [], Next:null }; }
+  if (rest === 'grades/') return M.grades.map(g => ({ Id:g.Id, Name:g.Name, GradeType:g.GradeType, MaxPoints:g.MaxPoints, AssociatedTool:g.AssociatedTool }));
+  if ((m = rest.match(/^grades\/(\d+)\/values\/$/))) {
+    const g = M.gradeById.get(m[1]); if (!g) return { Objects:[], Next:null };
+    return { Objects: M.stu.filter(st => !st.wd).map(st => { const v = g.values.get(st.id); return { User:{ Identifier:st.id, DisplayName:st.name }, GradeValue: v ? { PointsNumerator:v.pts, PointsDenominator:100, DisplayedGrade:v.pts + ' / 100', LastModified:iso(v.at), LastModifiedBy:v.by } : null }; }), Next:null };
+  }
+  return null;
+}
+
+async function demoHTML(path) {
+  await sleep(20 + Math.random() * 30);
+  net.calls++;
+  const q = k => { const m = path.match(new RegExp('[?&]' + k + '=(\\d+)')); return m ? m[1] : null; };
+  const M = DEMO.model(q('ou'));
+  const page = body => '<!doctype html><html><body>' + body + '</body></html>';
+  if (!M) return page('');
+  if (/eventlog_dialog/.test(path)) {
+    const g = M.gradeById.get(q('objectId'));
+    const rows = g ? [...g.events].sort((a, b) => b.at - a.at).map(e => '<tr><td>' + e.by + '</td><td>' + fmtDemo(e.at) + '</td><td>' + e.user + '</td><td>' + e.grade + ' / 100</td><td>0 / 0</td><td>' + e.grade + ' %</td></tr>').join('') : '';
+    return page('<table><tr><th>Search For User…</th></tr></table><table class="d2l-table"><thead><tr><th>Modified By</th><th>Last Modified</th><th>User</th><th>Grade</th><th>Weighted Grade</th><th>Symbol</th></tr></thead><tbody>' + rows + '</tbody></table>');
+  }
+  if (/folder_submissions_users/.test(path)) {
+    const f = M.folders.find(x => String(x.Id) === q('db'));
+    const rows = f ? M.stu.filter(st => f.subs.has(st.id)).map(st => '<tr><td><input type="checkbox"></td><td><a href="#">' + st.name + '</a></td><td>' + (f.fb.has(st.id) ? '<a href="#">Go to Evaluation</a> <span>Published</span><d2l-tooltip>Published ' + fmtDemo(f.fb.get(st.id)) + '</d2l-tooltip>' : '<a href="#">Go to Evaluation</a>') + '</td></tr>').join('') : '';
+    return page('<table><thead><tr><th></th><th>Learner</th><th>Submission Date</th></tr></thead><tbody>' + rows + '</tbody></table>');
+  }
+  if (/classlist\.d2l/.test(path)) {
+    return page('<table><thead><tr><th></th><th>Name</th><th>Role</th><th>Last Accessed</th></tr></thead><tbody>' +
+      (M.noFac ? '' : '<tr><td></td><td><a>' + M.fac.name + '</a></td><td>Faculty</td><td></td></tr>') +
+      M.stu.map(s => '<tr><td></td><td><a>' + s.name + '</a></td><td>Student</td><td></td></tr>').join('') + '</tbody></table>');
+  }
+  return page('');
+}
+
+/* --------------------------------- BOOT --------------------------------- */
+async function boot() {
+  makePicker('term',   { btn:'termBtn',   label:'termBtnLabel',   picks:'termPicks',   search:'Search terms…',       empty:'No terms match.',       options: () => state.mine ? termOptions() : [] });
+  makePicker('dept',   { btn:'deptBtn',   label:'deptBtnLabel',   picks:'deptPicks',   search:'Search departments…', empty:'No departments match.', options: deptOptions });
+  makePicker('course', { btn:'courseBtn', label:'courseBtnLabel', picks:'coursePicks', search:'Search courses…',     empty:'No courses match.',     options: courseOptions,
+    status: () => state.rosterJob && P.fac.picked.size ? 'Matching courses to faculty… ' + state.rosterJob.done + ' / ' + state.rosterJob.total : '' });
+  makePicker('fac',    { btn:'facBtn',    label:'facBtnLabel',    picks:'facPicks',    search:'Search faculty…',     empty:'No faculty found in these courses.', options: facultyOptions,
+    status: () => state.rosterJob ? 'Reading faculty from the classlists… ' + state.rosterJob.done + ' / ' + state.rosterJob.total + ' courses' : '' });
+
+  $('runBtn').onclick     = () => display(false);
+  $('refetchBtn').onclick = () => display(true);
+  $('cancelBtn').onclick  = () => { state.cancelled = true; setScan('Stopping…'); };
+  $('retryBtn').onclick   = () => loadTerms(true);
+  $('allBtn').onclick     = loadAllDetails;
+  $('collapseBtn').onclick = () => { state.shown.forEach(r => { if (r.open) { r.open = false; paintCourse(r); } }); };
+  $('csvBtn').onclick     = exportCSV;
+  $('xlsxBtn').onclick    = exportXLSX;
+  $('search').oninput     = e => { state.search = e.target.value; applySearch(); };
+  $('speed').onchange     = e => { net.n = Number(e.target.value) || CONFIG.concurrency; };
+
+  // course + tool expand / collapse
+  const toggle = el => {
+    const node = el.closest('.course'); if (!node) return;
+    const r = state.reports.get(node.dataset.id); if (!r) return;
+    if (el.dataset.act === 'course') {
+      r.open = !r.open;
+      paintCourse(r);
+      if (r.open) { if (r.sumState === 'done') scanDetail(r); }
+      const h = node.querySelector('.crow'); if (h) h.focus({ preventScroll:true });
+    } else if (el.dataset.act === 'tool') {
+      const t = el.dataset.tool;
+      r.toolOpen[t] = !r.toolOpen[t];
+      paintCourse(r);
+      if (r.toolOpen[t]) loadTiming(r, t);
+      const h = node.querySelector('.trow[data-tool="' + t + '"]'); if (h) h.focus({ preventScroll:true });
+    }
+  };
+  $('courses').addEventListener('click', e => {
+    if (e.target.closest('a')) return;
+    const el = e.target.closest('[data-act]'); if (el) toggle(el);
+  });
+  $('courses').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest('[data-act]');
+    if (el && e.target === el) { e.preventDefault(); toggle(el); }
+  });
+
+  document.addEventListener('click', e => { if (openP && !openP.menu.contains(e.target) && !openP.btn.contains(e.target)) openPicker(openP, false); });
+  document.addEventListener('keydown', e => {
+    if (!openP) return;
+    const p = openP, opts = [...p.list.querySelectorAll('.opt')];
+    if (e.key === 'Escape') { openPicker(p, false); p.btn.focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); p.cursor = Math.min(p.cursor + 1, opts.length - 1); paintCursor(p); if (opts[p.cursor]) opts[p.cursor].scrollIntoView({ block:'nearest' }); }
+    else if (e.key === 'ArrowUp')   { e.preventDefault(); p.cursor = Math.max(p.cursor - 1, 0); paintCursor(p); if (opts[p.cursor]) opts[p.cursor].scrollIntoView({ block:'nearest' }); }
+    else if ((e.key === 'Enter' || (e.key === ' ' && document.activeElement !== p.input)) && p.cursor >= 0 && opts[p.cursor]) { e.preventDefault(); togglePick(p, opts[p.cursor].dataset.id); }
+  });
+  let rz = 0;
+  window.addEventListener('resize', () => {
+    if (openP) placeMenu(openP);
+    clearTimeout(rz);
+    rz = setTimeout(() => state.shown.forEach(r => { if (r.open) { const n = document.querySelector('.course[data-id="' + r.c.id + '"]'); if (n) drawTimelines(r, n); } }), 150);
+  });
+  window.addEventListener('scroll', () => { if (openP) placeMenu(openP); }, true);
+
+  $('footLeft').textContent = location.host;
+
+  if (CONFIG.demoMode === 'on') state.demo = true;
+  else if (CONFIG.demoMode === 'auto') {
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 15000) : null;
+    try {
+      const opts = { credentials:'same-origin', headers:{ Accept:'application/json' } };
+      if (ctrl) opts.signal = ctrl.signal;
+      const r = await fetch(ORIGIN + '/d2l/api/versions/', opts);
+      state.demo = !r.ok;
+    } catch (e) { state.demo = (e && e.name === 'AbortError') ? false : true; }
+    finally { if (timer) clearTimeout(timer); }
+  }
+  if (state.demo) {
+    setBanner('info', 'Demo mode', 'This page isn\'t talking to a Brightspace session, so it\'s running on sample data. Upload it to Manage Files and open it from inside Brightspace to scan real courses.');
+    $('whoami').innerHTML = 'Signed in as <b>Demo Admin</b>';
+  }
+
+  await resolveVersions();
+  paintVersions();
+  try {
+    const me = await getJSON('/d2l/api/lp/' + LP() + '/users/whoami');
+    if (me) {
+      const name = [me.FirstName, me.LastName].filter(Boolean).join(' ') || me.UniqueName || ('user ' + me.Identifier);
+      state.selfId = me.Identifier != null ? String(me.Identifier) : '';
+      state.selfName = name;
+      $('whoami').innerHTML = 'Signed in as <b>' + esc(name) + '</b>';
+    }
+  } catch (e) { dbg('whoami failed', e.message); }
+
+  await loadTerms(false);
+}
+boot();
+</script>
+</body>
+</html>

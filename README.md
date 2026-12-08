@@ -10,7 +10,7 @@ Every tool in this repository is a **single, self-contained HTML file** that run
 
 <p align="center">
   <img src="Department_Tools/screenshots/department-dashboard.png" alt="The Department Tools Dashboard: eight reports and batch tools on one page" width="800"><br>
-  <sub>The Department Tools Dashboard: 8 reports and batch tools sharing a single course scan (demo data).</sub>
+  <sub>The Department Tools Dashboard: 9 reports and batch tools sharing a single course scan (demo data).</sub>
 </p>
 
 🌐 **Website:** [jonsorr.github.io/D2L_Brightspace_APIs](https://jonsorr.github.io/D2L_Brightspace_APIs/)
@@ -60,7 +60,7 @@ These aren't experiments or demos. **Every tool listed below is running live in 
 
 | | |
 |---|---|
-| 🧰 **Tools running live in production** | 22 |
+| 🧰 **Tools running live in production** | 23 |
 | ⚡ **Largest bulk run designed for** | 50,000+ course offerings in a single pass |
 | 📚 **Largest course list handled** | 100,000+ courses loaded and paged in the browser |
 | 🔑 **API keys required** | 0 |
@@ -69,7 +69,7 @@ These aren't experiments or demos. **Every tool listed below is running live in 
 
 ## 🧰 Available Tools
 
-> ✅ **All 22 tools are available now.** Click a tool's name for screenshots, setup steps, and settings, or click its file name to view and download the code.
+> ✅ **All 23 tools are available now.** Click a tool's name for screenshots, setup steps, and settings, or click its file name to view and download the code.
 
 ### 🔧 [Admin Tools](Admin_Tools/)
 *Bulk tools for LMS administrators: change thousands of records in minutes instead of days.*
@@ -88,12 +88,13 @@ These aren't experiments or demos. **Every tool listed below is running live in 
 
 | Tool | File | What it does |
 |------|------|--------------|
-| ⭐ **[Department Tools Dashboard](Department_Tools/README.md#-department-tools-dashboard)** | [`department-dashboard.html`](Department_Tools/department-dashboard.html) | All 8 department tools on one page, sharing **one** course and term scan instead of eight |
+| ⭐ **[Department Tools Dashboard](Department_Tools/README.md#-department-tools-dashboard)** | [`department-dashboard.html`](Department_Tools/department-dashboard.html) | All 9 department tools on one page, sharing **one** course and term scan instead of eight |
 | **[Department Grades](Department_Tools/README.md#department-grades)** | [`d2l_dean_grade_widget.html`](Department_Tools/d2l_dean_grade_widget.html) | Every active course in a department, with counts of at-risk and not-passing students, matched to Brightspace's own grade math |
 | **[Course Readiness Audit](Department_Tools/README.md#course-readiness-audit)** | [`course-content-check.html`](Department_Tools/course-content-check.html) | Find course sections with nothing in Content before students arrive |
 | **[Course Template Audit](Department_Tools/README.md#course-template-audit)** | [`course-template-audit.html`](Department_Tools/course-template-audit.html) | Check courses for the Content modules your template requires and flag outdated ones |
 | **[Attendance Check](Department_Tools/README.md#attendance-check)** | [`course-attendance-check.html`](Department_Tools/course-attendance-check.html) | Report attendance registers, session counts, and whether attendance is being marked |
 | **[Last Date Instructor Accessed](Department_Tools/README.md#last-date-instructor-accessed)** | [`course-instructor-access.html`](Department_Tools/course-instructor-access.html) | Show when each faculty member last opened each course, in color-coded groups you can click to filter |
+| 🆕 **[Instructor Tool Usage](Department_Tools/README.md#instructor-tool-usage)** | [`course-tool-usage.html`](Department_Tools/course-tool-usage.html) | How each instructor uses Dropbox, Discussions, Quizzes, and Grades, and how long they take to grade or give feedback, color-coded by turnaround time |
 | **[Copy Course Batch](Department_Tools/README.md#copy-course-batch)** | [`course-copy-batch.html`](Department_Tools/course-copy-batch.html) | Copy one model course into many course offerings in a single run, with an option to target only empty courses |
 | **[Enrollment Batch CSV Builder](Department_Tools/README.md#enrollment-batch-csv-builder)** | [`course-enrollment-batch.html`](Department_Tools/course-enrollment-batch.html) | Build a ready-to-upload ENROLL CSV for Bulk User Management: pick courses, enter people, choose roles |
 | **[Post News Batch](Department_Tools/README.md#post-news-batch)** | [`course-news-batch.html`](Department_Tools/course-news-batch.html) | Write an announcement once and post it into many courses, with a rich-text editor and protection against duplicate posts |
@@ -261,7 +262,7 @@ A few tools have **optional institution settings** in a clearly marked `CONFIG` 
 | Setting | Tools | What to set |
 |---------|-------|-------------|
 | Template module names | Course Template Audit, Dashboard | The top-level modules your course template requires or no longer allows |
-| Instructor role names | Last Date Instructor Accessed, Dashboard | Your classlist role for instructors (default: `Instructor`, `Faculty`) |
+| Instructor role names | Last Date Instructor Accessed, Instructor Tool Usage, Dashboard | Your classlist role for instructors (default: `Instructor`, `Faculty`) |
 | Enrollment role names | Enrollment Batch CSV Builder, Dashboard | Your Brightspace role names, spelled exactly |
 | Support center link | Student and Instructor Grade Widgets | The tutoring or support resource named in messages |
 | Pass/fail and gradebook-only courses | Grade widgets, Department Grades, Dashboard | Course codes graded Successful/Unsuccessful, or that should show only a Gradebook link |
@@ -340,7 +341,7 @@ Buying similar functionality directly from D2L or a vendor can cost **more than 
 |---|---|---|
 | **Up-front cost** | $2,000+ per app | **$0** |
 | **Yearly cost** | $2,000+ per year for some features | **$0** |
-| **Number of tools** | Usually priced one at a time | **22 included** |
+| **Number of tools** | Usually priced one at a time | **23 included** |
 | **Setup** | Contracts, purchase orders, vendor timelines | Upload an HTML file and go |
 | **Code access** | Closed | Open and editable |
 
@@ -357,13 +358,13 @@ Replacing even **one** paid app saves more than a **full year** of the $150/mont
 
 Thank you to everyone who supports this work!
 
-<!-- sponsors -->*Be the first sponsor!*<!-- sponsors -->
+<!-- sponsors --><!-- sponsors -->
 
 ### 🏫 Institutional Partners
 
 Sponsors at the **$100/month** tier and above.
 
-<!-- partners -->*Your institution could be listed here.*<!-- partners -->
+<!-- partners --><!-- partners -->
 
 ---
 

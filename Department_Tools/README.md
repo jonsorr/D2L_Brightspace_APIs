@@ -18,6 +18,7 @@ Every tool is a **single, self-contained HTML file**. It runs inside your Bright
 | [Course Template Audit](#course-template-audit) | `course-template-audit.html` |
 | [Attendance Check](#attendance-check) | `course-attendance-check.html` |
 | [Last Date Instructor Accessed](#last-date-instructor-accessed) | `course-instructor-access.html` |
+| 🆕 [Instructor Tool Usage](#instructor-tool-usage) | `course-tool-usage.html` |
 | [Copy Course Batch](#copy-course-batch) | `course-copy-batch.html` |
 | [Enrollment Batch CSV Builder](#enrollment-batch-csv-builder) | `course-enrollment-batch.html` |
 | [Post News Batch](#post-news-batch) | `course-news-batch.html` |
@@ -46,7 +47,8 @@ Each file has a `CONFIG` block near the top of its script. Most defaults work an
 | Setting | Found in | What to set |
 |---------|----------|-------------|
 | `requiredModules` / `forbiddenModules` | Template Audit, Dashboard | The top-level module names your course template requires or no longer allows |
-| `instructorRoles` | Instructor Access, Dashboard | The classlist role name(s) your instructors use (default: `Instructor`, `Faculty`) |
+| `instructorRoles` | Instructor Access, Tool Usage, Dashboard | The classlist role name(s) your instructors use (default: `Instructor`, `Faculty`) |
+| `studentRoles` / `usageStudentRoles` | Tool Usage, Dashboard | The classlist role name(s) your students use (default: `Student`, `Learner`) |
 | `roles` / `enrollRoles` | Enrollment Batch, Dashboard | Your Brightspace role names, spelled exactly as they appear in Brightspace |
 | `mailTo` / `enrollMailTo` | Enrollment Batch, Dashboard | Optional: who the Email button addresses |
 | `passFailCourses` / `gradebookOnlyPrefixes` | Department Grades, Dashboard | Optional: course codes graded Successful/Unsuccessful, or that should show only a Gradebook link |
@@ -60,12 +62,12 @@ Each file has a `CONFIG` block near the top of its script. Most defaults work an
 ![Department Tools Dashboard](screenshots/department-dashboard.png)
 
 ### What it does
-Puts **all 8 department tools on one page**. It scans your courses and terms **once** at the top, and every report below shares that scan, instead of each report scanning the same courses again.
+Puts **all 9 department tools on one page**. It scans your courses and terms **once** at the top, and every report below shares that scan, instead of each report scanning the same courses again.
 
 ### Use it for
 - A one-stop page for deans and chairs at the start of every term
 - Running several reports on the same set of courses without waiting for repeat scans
-- Giving department leaders one link instead of eight
+- Giving department leaders one link instead of nine
 
 ### How to use it
 1. Pick your **Terms** at the top. The course list loads once.
@@ -208,6 +210,48 @@ Reports the **last date each instructor accessed each course**, sorted into colo
 - **Set your instructor role:** edit `instructorRoles` in the `CONFIG` block to match your classlist role name (default: `Instructor` and `Faculty`).
 - Handles large combined course shells by paging through the full classlist.
 - ⚠️ Reading a classlist counts as **you** visiting that course, so **your own** "last accessed" date shows today. Every other instructor's date is accurate.
+
+## Instructor Tool Usage
+
+**File:** `course-tool-usage.html`
+
+![Instructor Tool Usage](screenshots/course-tool-usage.png)
+
+### What it does
+Shows **how each instructor is using Dropbox, Discussions, Quizzes, and Grades** in their courses, and **how long they take to grade or give feedback**. For every course it reports what was due, what students turned in, what the instructor has evaluated, and the median feedback time.
+
+### Use it for
+- Seeing which courses are actively using each tool, and which aren't
+- Spotting submissions that are **waiting to be graded**, and how long the oldest has waited
+- Measuring **grading and feedback turnaround** across a department
+- Supporting regular and substantive interaction reviews with real numbers
+
+### How to use it
+1. Pick a **Term**, then a **Department**. Optionally narrow to specific **Courses** or a **Faculty** member.
+2. Click **Display courses**. Each course shows its instructor and how many Dropbox folders, discussion topics, quizzes, and grade items it has.
+3. **Open a course** to see its students, submissions awaiting evaluation (and the oldest wait), student threads answered, instructor discussion replies, median feedback time, and the instructor's last activity. Each tool shows its items, how many have submissions, how many are evaluated, and its feedback time.
+4. **Open a tool** to see each item's due date against when feedback was given.
+5. Click **Load all details** to read every course at once, then download **CSV** or **Excel**.
+
+### How feedback time is measured
+Feedback time is the number of days from the **due date** (or the student's own submission, if that came later) to the instructor's **first grade or feedback** for that student. The tool shows the **median** and colors it:
+
+| Color | Feedback time |
+|-------|---------------|
+| 🟢 Green | Within 3 days |
+| 🟡 Yellow | 4 – 7 days |
+| 🟠 Orange | 8 – 14 days |
+| 🔴 Red | Over 14 days |
+
+- Grades come from each grade item's **event log** (who graded and when), so only the **instructor's** work counts.
+- Automatic grades (such as auto-graded quizzes) are labeled **Auto**, and system entries such as automatic zeros at the due date are left out.
+- Only items students can see, and only students currently on the classlist, are counted. Withdrawn students are left out.
+
+### Good to know
+- **Set your roles:** edit `instructorRoles` and `studentRoles` in the `CONFIG` block to match your classlist role names.
+- **Optional settings:** `turnaround` (the color ranges above), `systemUsers` (names in grade logs that are Brightspace itself, default `D2LSupport`), and `gradeTypes` (which grade item types count).
+- Loading happens in three levels (course list, then a course, then a tool), so a whole department stays fast. **Speed** controls how many requests run at once.
+- Also available inside the **Department Tools Dashboard**.
 
 ---
 
