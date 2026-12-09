@@ -2,7 +2,7 @@
 <!--
   ==========================================================================
   Department Tools Dashboard
-  Nine department tools on one page, sharing a single course and term scan.
+  Ten department tools on one page, sharing a single course and term scan.
 
   Created by Jonathan Sorrenti
   Part of D2L Brightspace APIs: https://github.com/jonsorr/D2L_Brightspace_APIs
@@ -560,7 +560,7 @@ textarea.source{
 }
 
 /* ==========================================================================
-   6. INSTRUCTOR TOOL USAGE
+   7. INSTRUCTOR TOOL USAGE
    Its own three-level accordion (course -> tool -> items + timeline) lives
    inside this panel's results, so every class here is u-prefixed: the panel
    shell already owns .tool / .tools / .stat, and a bare name would collide.
@@ -695,6 +695,107 @@ table.uitbl .r{text-align:right}
 .uempty{padding:34px 20px;text-align:center;color:var(--faint);font-size:13px}
 
 @media (max-width:720px){ .ucbody{padding-left:14px} }
+
+/* ==========================================================================
+   2. STUDENTS AT RISK RADAR
+   A student list that opens into one row per course they're taking, so the
+   classes here are r-prefixed: the panel shell already owns .tool, .grid,
+   .crow, .caret and .stats. The two column templates are declared once and
+   shared by every row, which is what keeps a long list reading straight down.
+   ========================================================================== */
+:root{
+  --r-scols:34px minmax(240px,1fr) 78px 112px 124px 118px 118px;
+}
+.rclist-wrap{overflow-x:auto;border:1px solid var(--line-soft);border-radius:8px}
+.rclist{min-width:1000px}
+.rgrid{display:grid;grid-template-columns:var(--r-scols);align-items:center}
+.rshead{padding:0 14px;border-bottom:1px solid var(--line);background:#edf2f7;position:sticky;top:0;z-index:2}
+.rshead > div{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;
+  padding:9px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rshead .r,.rsrow .r{text-align:right;justify-content:flex-end}
+
+/* clickable summary tiles — the tiles are the filter */
+.rcats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 10px}
+.rcat{appearance:none;font:inherit;text-align:left;cursor:pointer;background:var(--card);border:1px solid var(--line);
+  border-radius:9px;padding:11px 14px;display:flex;flex-direction:column;gap:2px;transition:box-shadow .12s,border-color .12s,background .12s}
+.rcat:hover{border-color:#c3ccd6}
+.rcat:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.rcat .n{font-family:var(--mono);font-size:21px;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.15}
+.rcat .k{font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+.rcat[aria-pressed="true"]{box-shadow:0 0 0 2px var(--blue) inset;border-color:var(--blue);background:var(--info-bg)}
+.rcat.red .n{color:var(--bad)}
+.rcat.orange .n{color:var(--orange)}
+.rcat.red[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bad) inset;border-color:var(--bad);background:var(--bad-bg)}
+.rcat.orange[aria-pressed="true"]{box-shadow:0 0 0 2px var(--orange) inset;border-color:var(--orange);background:var(--orange-bg)}
+.rsumline{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;
+  font-size:11.5px;color:var(--faint)}
+
+/* ---------- student rows ---------- */
+.rstu{border-bottom:1px solid var(--line-soft);background:var(--card)}
+.rstu:last-child{border-bottom:0}
+.rsrow{padding:0 14px;min-height:56px;cursor:pointer;transition:background .12s}
+.rsrow > div{padding:9px 8px;min-width:0}
+.rsrow:hover{background:var(--surface)}
+.rstu.open > .rsrow{background:var(--info-bg)}
+.rsrow:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+.rcaret{width:22px;height:22px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;
+  color:var(--muted);transition:transform .15s}
+.rstu.open > .rsrow .rcaret{transform:rotate(90deg);color:var(--blue)}
+.rsname{font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rsname a{color:var(--ink);text-decoration:none}
+.rsname a:hover{color:var(--blue);text-decoration:underline}
+.rsname a svg{width:12px;height:12px;vertical-align:-1px;margin-left:5px;color:var(--faint)}
+.rsmeta{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsmeta a.mail{color:var(--blue);text-decoration:none}
+.rsmeta a.mail:hover{text-decoration:underline}
+.rmulti{font-size:10.5px;color:var(--faint);margin-top:2px;text-align:right;white-space:nowrap}
+.rcellv{display:flex;flex-direction:column;align-items:flex-end}
+.rok{color:var(--faint);font-size:12px}
+.rcnum{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px;font-weight:500}
+.rerr{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--bad-bg);color:var(--bad);
+  border:1px solid var(--bad-line);font-weight:700;font-size:12px;align-items:center;justify-content:center;cursor:help}
+.rfaint{color:var(--faint);font-size:11.5px}
+.rskel{display:inline-block;width:40px;height:12px;border-radius:4px;vertical-align:middle;
+  background:linear-gradient(90deg,#eef2f7 0%,#f8fafc 50%,#eef2f7 100%);background-size:200% 100%;animation:rshim 1.1s linear infinite}
+@keyframes rshim{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ---------- the per-student course table ---------- */
+.rsbody{padding:12px 14px 16px 56px;background:var(--surface);border-top:1px solid var(--line-soft)}
+.rctbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table.rctbl{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;min-width:900px}
+table.rctbl th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+  font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);background:#edf2f7;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.rctbl td{padding:8px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+table.rctbl tr:last-child td{border-bottom:0}
+table.rctbl tbody tr:hover{background:var(--surface)}
+table.rctbl tr.rflag td:first-child{box-shadow:3px 0 0 var(--bad) inset}
+.rcn a{color:var(--ink);font-weight:600;text-decoration:none}
+.rcn a:hover{color:var(--blue);text-decoration:underline}
+.rcn small{display:block;font-family:var(--mono);font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtag{display:inline-block;font-size:9.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);
+  background:var(--none-bg);border:1px solid var(--none-line);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px}
+a.badge{text-decoration:none}
+a.badge:hover{filter:brightness(.96);text-decoration:underline}
+a.badge:focus-visible,a.rchip:focus-visible,.rcn a:focus-visible,.rsname a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.rchips{display:flex;flex-wrap:wrap;gap:4px}
+a.rchip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:20px;font-size:11.5px;font-weight:600;
+  border:1px solid var(--none-line);background:var(--none-bg);color:var(--none);text-decoration:none;white-space:nowrap}
+a.rchip:hover{text-decoration:underline}
+a.rchip.red{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+a.rchip svg{width:11px;height:11px;flex:0 0 auto}
+.rsub2{display:block;font-size:10.5px;color:var(--faint);margin-top:2px;white-space:nowrap}
+.rempty{padding:34px 20px;text-align:center;color:var(--faint);font-size:13px}
+
+/* its own tooltip node: the page's #tip is driven with .hidden by other panels */
+.rtip{position:fixed;z-index:10002;pointer-events:none;background:var(--ink);color:#fff;font-size:12px;line-height:1.45;
+  padding:8px 10px;border-radius:7px;box-shadow:0 8px 22px rgba(16,32,52,.3);max-width:380px;display:none}
+.rtip b{font-weight:600}
+.rtip .d{color:#b8c6d4}
+.rhas-tip{cursor:help}
+.rhas-tip:focus-visible{outline:2px solid var(--amber);outline-offset:2px;border-radius:3px}
+
+@media (max-width:720px){ .rsbody{padding-left:14px} }
 </style>
 </head>
 <body>
@@ -805,7 +906,70 @@ table.uitbl .r{text-align:right}
         </div>
       </section>
 
-      <!-- ===================== 2. COURSE READINESS ====================== -->
+      <!-- ================== 2. STUDENTS AT RISK RADAR =================== -->
+      <section class="tool" data-tool="atrisk">
+        <button type="button" class="tool-head" aria-expanded="false">
+          <span class="tt">
+            <span class="nm">Students At Risk Radar</span>
+            <span class="ds">Displays at-risk student's grade, missed assignments, attendance, and last access</span>
+          </span>
+          <span class="rt"><span class="tool-badge js-badge">Not run</span><span class="arrow">▾</span></span>
+        </button>
+        <div class="tool-body">
+          <div class="banner info">
+            <b>What this report covers</b>
+            Students in the courses you pick, flagged across all of their current courses that you have access to.
+          </div>
+          <div class="row">
+            <div class="col">
+              <label class="lab numbered" for="rDeptBtn"><span class="ustep">1</span>Department</label>
+              <button type="button" class="picker-btn js-deptbtn" id="rDeptBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span class="js-deptlabel">Select a term at the top first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="picks js-deptpicks"></div>
+            </div>
+            <div class="col">
+              <label class="lab numbered" for="rCourseBtn"><span class="ustep">2</span>Courses <span class="uopt-note">(optional)</span></label>
+              <button type="button" class="picker-btn js-coursebtn" id="rCourseBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span class="js-courselabel">Pick a department or faculty first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="picks js-coursepicks"></div>
+            </div>
+            <div class="col">
+              <label class="lab numbered" for="rFacBtn"><span class="ustep">3</span>Faculty <span class="uopt-note">(optional)</span></label>
+              <button type="button" class="picker-btn js-facbtn" id="rFacBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span class="js-faclabel">Select a term at the top first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="picks js-facpicks"></div>
+              <div class="hint js-fachint"></div>
+            </div>
+          </div>
+          <div class="checks">
+            <label class="check">
+              <input type="checkbox" class="js-others" checked>
+              <span><span>Include each student's other current courses that you have access to</span><small>Reads the courses they're taking outside the ones picked above, so a student failing elsewhere still shows up.</small></span>
+            </label>
+          </div>
+          <div class="actions">
+            <span class="btn-guard"><button class="btn primary js-run" disabled>Scan students</button></span>
+            <button class="btn ghost js-refetch" hidden>Re-scan from Brightspace</button>
+            <button class="btn ghost js-stop" hidden>Stop</button>
+            <span class="note js-hint"></span>
+          </div>
+          <div class="stale-bar js-stale" hidden>Terms changed — scan again to update this report.</div>
+          <div class="prog js-prog" hidden>
+            <div class="prog-line"><span class="js-msg">Starting…</span><span class="js-count"></span></div>
+            <div class="bar"><i class="js-bar"></i></div>
+            <div class="prog-sub"><span class="js-rate"></span><span class="js-calls"></span></div>
+          </div>
+          <div class="res js-res" hidden></div>
+        </div>
+      </section>
+
+      <!-- ===================== 3. COURSE READINESS ====================== -->
       <section class="tool" data-tool="content">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -849,7 +1013,7 @@ table.uitbl .r{text-align:right}
         </div>
       </section>
 
-      <!-- ===================== 3. TEMPLATE CHECK ======================== -->
+      <!-- ===================== 4. TEMPLATE CHECK ======================== -->
       <section class="tool" data-tool="template">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -910,7 +1074,7 @@ table.uitbl .r{text-align:right}
         </div>
       </section>
 
-      <!-- ===================== 4. ATTENDANCE CHECK ====================== -->
+      <!-- ===================== 5. ATTENDANCE CHECK ====================== -->
       <section class="tool" data-tool="attendance">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -955,7 +1119,7 @@ table.uitbl .r{text-align:right}
         </div>
       </section>
 
-      <!-- ================== 5. INSTRUCTOR LAST ACCESS =================== -->
+      <!-- ================== 6. INSTRUCTOR LAST ACCESS =================== -->
       <section class="tool" data-tool="instructor">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -997,7 +1161,7 @@ table.uitbl .r{text-align:right}
       </section>
 
 
-      <!-- =================== 6. INSTRUCTOR TOOL USAGE =================== -->
+      <!-- =================== 7. INSTRUCTOR TOOL USAGE =================== -->
       <section class="tool" data-tool="usage">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -1054,7 +1218,7 @@ table.uitbl .r{text-align:right}
         </div>
       </section>
 
-      <!-- ===================== 7. COPY COURSE BATCH ===================== -->
+      <!-- ===================== 8. COPY COURSE BATCH ===================== -->
       <section class="tool" data-tool="copybatch">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -1088,7 +1252,7 @@ table.uitbl .r{text-align:right}
         </div>
       </section>
 
-      <!-- ================ 8. COURSE ENROLLMENT BATCH CSV ================ -->
+      <!-- ================ 9. COURSE ENROLLMENT BATCH CSV ================ -->
       <section class="tool" data-tool="enrollbatch">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -1117,7 +1281,7 @@ table.uitbl .r{text-align:right}
         </div>
       </section>
 
-      <!-- ====================== 9. POST NEWS BATCH ====================== -->
+      <!-- ===================== 10. POST NEWS BATCH ====================== -->
       <section class="tool" data-tool="newsbatch">
         <button type="button" class="tool-head" aria-expanded="false">
           <span class="tt">
@@ -1221,7 +1385,7 @@ const CONFIG = {
 
   /* --- Instructor last access --- */
   /* instructorRoles is shared with Instructor Tool Usage below. */
-  instructorRoles:   ['Instructor', 'Faculty'],   // EDIT: classlist roles that count as the instructor
+  instructorRoles:   ['Instructor', 'Faculty'],   // EDIT: classlist roles that count as the instructor (shared by three reports)
   maxClasslistPages: 40,
   buckets: [
     { key:'green',  label:'&lt; 3 Days', test:d => d < 3 },
@@ -1232,6 +1396,59 @@ const CONFIG = {
 
   /* --- Attendance --- */
   attendanceMarks: ['P','A','T'],
+
+  /* Hidden Brightspace page loads (classlist and attendance grids) are heavy,
+     so the whole page shares one small pool. Set this to 1 to go back to
+     strictly one at a time. */
+  maxIframes: 3,
+
+  /* --- Students at risk radar --- */
+  atRisk: {
+    /* Classlist roles counted as students. Matched exactly, case-insensitive. */
+    studentRoles: ['Student', 'Learner'],   // EDIT to match your org's role names
+
+    /* Courses in these terms never count against a student — matched anywhere
+       in the term name, any case. Applies to the student's OTHER courses; the
+       terms picked at the top of the page are always scanned as picked. */
+    excludeTerms: ['Training', 'Master'],   // EDIT: sandbox / master-course terms at your school
+
+    /* 1 — current grade. Same math as Department Grades. */
+    grade: {
+      atRisk:  70,            // below this is flagged
+      failing: 60,            // below this is flagged as failing (weighs more)
+      minGradedShare: 0.15,   // the grade only counts once this share of the final grade is graded
+      /* Optional. Course codes are compared with dashes, underscores and spaces removed. */
+      suCodes: [], suAtRisk: 75, suFailing: 70,   // Successful / Unsuccessful, e.g. ['ENG010', 'ENG011']
+      /* Programs whose grades aren't computed, same as Department Grades;
+         the cell links to the gradebook instead. e.g. ['NUR', 'RAD'] */
+      gradebookOnlyPrefixes: []
+    },
+
+    /* 2 — course activity: no access in this many days (or never, once the
+       course is this old). */
+    inactiveDays: 7,
+
+    /* 3 — missing work: past-due Dropbox folders, quizzes and graded
+       discussion topics with nothing turned in. */
+    missingMin: 2,
+
+    /* 4 — attendance. Each school's scheme differs: points per mark (percent). */
+    attendance: {
+      marks: { 'P':100, 'T':50, 'A':0, 'EX':100 },   // EDIT to match your attendance scheme symbols
+      defaultConcern: 85,     // used when a register has no Cause for Concern % (absences above 15%)
+      minSessions: 3          // marked sessions before attendance can flag
+    },
+
+    /* List only students with a grade flag somewhere; their other flags still show. */
+    onlyGradeFlagged: true,
+
+    /* Risk score weights — grade matters most, last access least. */
+    weights: { grade:4, missing:2, attendance:2, inactive:1 },
+
+    maxFrames:   3,           // hidden page reads this report asks for at once
+    gridQuickMs: 4000,        // first try: how long to wait for a grid to redraw
+    gridWaitMs:  8000         // retry wait, used only when the quick read timed out and missed a student
+  },
 
   /* --- Instructor tool usage --- */
   usageStudentRoles: ['Student', 'Learner'],   // EDIT: classlist roles that count as students
@@ -1878,29 +2095,11 @@ function safeSheetName(name, used) {
   used.add(s.toLowerCase());
   return s;
 }
-/* rows are exported as shown; when more than one term is in play each term
-   also gets its own tab, exactly as the standalone reports did. */
-function exportXLSX(cols, rows, filename, mainSheet, termOf) {
-  const header = cols.map(c => c[0]);
-  const toRow = r => cols.map(c => {
-    const v = c[1](r);
-    return (typeof v === 'number') ? v : String(v == null ? '' : v);
-  });
-  const used = new Set();
-  const sheets = [{ name:safeSheetName(mainSheet, used), header, rows:rows.map(toRow) }];
-
-  if (termOf) {
-    const byTerm = new Map();
-    for (const r of rows) {
-      const t = termOf(r);
-      if (!byTerm.has(t)) byTerm.set(t, []);
-      byTerm.get(t).push(r);
-    }
-    if (byTerm.size > 1) for (const [term, list] of byTerm) {
-      sheets.push({ name:safeSheetName(term, used), header, rows:list.map(toRow) });
-    }
-  }
-
+/* Builds the workbook from ready-made sheets — [{ name, header, rows }] —
+   and downloads it. exportXLSX below splits one table into term tabs and
+   calls this; reports whose export is genuinely several tables (the at-risk
+   radar's Students + Courses) build their sheets and call it directly. */
+function exportSheets(sheets, filename) {
   const files = [
     { name:'[Content_Types].xml', data:
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -1930,9 +2129,34 @@ function exportXLSX(cols, rows, filename, mainSheet, termOf) {
       '</Relationships>' }
   ];
   sheets.forEach((s, i) => files.push({ name:'xl/worksheets/sheet' + (i + 1) + '.xml', data:sheetXml(s.header, s.rows) }));
-
   download(new Blob([zipStore(files)], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
     filename + '_' + stamp() + '.xlsx');
+}
+
+/* rows are exported as shown; when more than one term is in play each term
+   also gets its own tab, exactly as the standalone reports did. */
+function exportXLSX(cols, rows, filename, mainSheet, termOf) {
+  const header = cols.map(c => c[0]);
+  const toRow = r => cols.map(c => {
+    const v = c[1](r);
+    return (typeof v === 'number') ? v : String(v == null ? '' : v);
+  });
+  const used = new Set();
+  const sheets = [{ name:safeSheetName(mainSheet, used), header, rows:rows.map(toRow) }];
+
+  if (termOf) {
+    const byTerm = new Map();
+    for (const r of rows) {
+      const t = termOf(r);
+      if (!byTerm.has(t)) byTerm.set(t, []);
+      byTerm.get(t).push(r);
+    }
+    if (byTerm.size > 1) for (const [term, list] of byTerm) {
+      sheets.push({ name:safeSheetName(term, used), header, rows:list.map(toRow) });
+    }
+  }
+
+  exportSheets(sheets, filename);
 }
 
 /* ============================ REPORT FRAMEWORK ============================
@@ -3386,12 +3610,15 @@ function findNextButton(doc) {
   return null;
 }
 
-/* One classlist iframe at a time — a full classlist page is heavy. */
-let iframeGate = Promise.resolve();
-function withIframe(fn) {
-  const run = iframeGate.then(fn, fn);
-  iframeGate = run.then(() => {}, () => {});
-  return run;
+/* A full classlist or attendance page is a heavy load, and these don't go
+   through the request pool, so every report that opens one takes a slot from
+   this single small pool. CONFIG.maxIframes 1 is strictly one at a time. */
+const iframes = { active:0, q:[] };
+async function withIframe(fn) {
+  if (iframes.active >= Math.max(1, CONFIG.maxIframes)) await new Promise(r => iframes.q.push(r));
+  iframes.active++;
+  try { return await fn(); }
+  finally { iframes.active--; const nx = iframes.q.shift(); if (nx) nx(); }
 }
 function waitLoad(iframe, ms) {
   return new Promise(resolve => {
@@ -4456,7 +4683,7 @@ class PickTool extends Tool {
 }
 
 /* ==========================================================================
-   7. COPY COURSE BATCH
+   8. COPY COURSE BATCH
    Queue an LE copy job per selected course, then watch each one to a terminal
    state. Two things the API is strict about: Components must be omitted to
    copy everything (an empty array is a documented 400), and a session-auth
@@ -4911,7 +5138,7 @@ function floatSet(done, total, sub) {
 function floatClose() { $('copyScrim').hidden = true; }
 
 /* ==========================================================================
-   8. COURSE ENROLLMENT BATCH — CSV BUILDER
+   9. COURSE ENROLLMENT BATCH — CSV BUILDER
    Nothing here changes Brightspace. Displaying the courses costs no API calls
    at all: the shared scan at the top of the page already has every field the
    CSV needs. One line per selected course, no header row.
@@ -5441,7 +5668,7 @@ class EnrollBatchTool extends PickTool {
 
 
 /* ==========================================================================
-   9. POST NEWS BATCH — write a news item once, post it into many courses.
+  10. POST NEWS BATCH — write a news item once, post it into many courses.
 
    The news-item form is built ONCE and re-attached on every repaint rather
    than rebuilt. The pick table above it redraws on every filter, search and
@@ -6247,7 +6474,7 @@ class NewsBatchTool extends PickTool {
 }
 
 /* ==========================================================================
-   6. INSTRUCTOR TOOL USAGE
+   7. INSTRUCTOR TOOL USAGE
    How each course's Dropbox, Discussions, Quizzes and Grades are being used:
    what was due, what students turned in, and when the instructor evaluated it.
 
@@ -8109,6 +8336,1766 @@ const ToolUsageTool = (() => {
   };
 })();
 
+/* ==========================================================================
+   2. STUDENTS AT RISK RADAR
+   Students who need help now, across every current course they're taking that
+   you have access to — not just the ones you picked.
+
+   Three passes, so a department stays affordable:
+     1  every student in every picked course: roster, current grade, missing
+        work, attendance registers, last access
+     2  those same students' OTHER current courses, read for just them
+     3  the Brightspace pages (attendance grids, and the classlist when the
+        API carries no last-access date) — only for courses holding a student
+        who will actually be listed
+
+   Four flags per student per course, weighted: grade (heaviest), missing
+   work, attendance, last access. A student is listed when they're below the
+   grade cutoff somewhere; their other flags still show.
+
+   Everything is kept inside this closure — the panel shell already owns the
+   names .tool, .grid, .crow, .stats and TOOLS, so the markup this builds is
+   r-prefixed and the helpers below are private.
+   ========================================================================== */
+const AtRiskTool = (() => {
+
+  const C = CONFIG.atRisk;
+  let U = null;                                    // the one instance
+  const $r = sel => U.body.querySelector(sel);
+
+  const DAY = 86400000;
+  const NO_ID = '0';
+  const lc = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
+  const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity:'base', numeric:true });
+  const cssId = id => (window.CSS && CSS.escape) ? CSS.escape(id) : id;
+  const LP = () => state.versions.lp;
+  const LE = () => state.versions.le;
+
+  const ROLE_FAC = new Set(CONFIG.instructorRoles.map(lc));
+  const ROLE_STU = new Set(C.studentRoles.map(lc));
+  const MARKS = new Map(Object.entries(C.attendance.marks).map(([k, v]) => [k.toUpperCase(), Number(v)]));
+  const EXCLUDE_TERMS = C.excludeTerms.map(lc).filter(Boolean);
+
+  /* ---------------------------------- dates ---------------------------------- */
+  const toDate = v => { if (!v) return null; const d = v instanceof Date ? v : new Date(v); return isNaN(d) ? null : d; };
+  const DT_PARTS = new Intl.DateTimeFormat('en-US', { timeZone:CONFIG.timeZone, month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', hour12:true });
+  const D_SHORT  = new Intl.DateTimeFormat('en-US', { timeZone:CONFIG.timeZone, month:'short', day:'numeric' });
+  function fmtDT(v) {
+    const d = toDate(v); if (!d) return '';
+    const p = DT_PARTS.formatToParts(d).reduce((o, x) => (o[x.type] = x.value, o), {});
+    return p.month + ' ' + p.day + ', ' + p.year + ' ' + p.hour + ':' + p.minute + ' ' + p.dayPeriod;
+  }
+  const fmtD = v => { const d = toDate(v); return d ? D_SHORT.format(d) : ''; };
+
+  /* Also tolerates "Sep 21, 2026 at 7:35 AM", which the classlist page uses. */
+  const RMON = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
+  const R_DATE_RE = new RegExp('([A-Za-z]{3,9})\\.?\\s+(\\d{1,2}),\\s+(\\d{4})(?:[\\s,]+(?:at\\s+)?(\\d{1,2}):(\\d{2})(?:\\s*([AaPp])\\.?[Mm]\\.?)?)?');
+  function parseDate(str) {
+    const m = String(str || '').match(R_DATE_RE);
+    if (!m) return null;
+    const mo = RMON[String(m[1]).slice(0, 3).toLowerCase()];
+    if (mo == null) return null;
+    let h = 0, min = 0;
+    if (m[4] != null) {
+      const hh = Number(m[4]); min = Number(m[5]);
+      if (m[6]) { h = hh % 12; if (/p/i.test(m[6])) h += 12; } else h = hh;
+    }
+    const d = new Date(Number(m[3]), mo, Number(m[2]), h, min);
+    return isNaN(d) ? null : d;
+  }
+
+  /* --------------------------------- network --------------------------------- */
+  /* Walks any D2L list shape: Items + bookmark, Objects + Next, or a plain array. */
+  async function getList(path) {
+    const out = [];
+    let url = path, guard = 0;
+    while (url && guard++ < 400) {
+      const data = await getJSON(url);
+      if (data == null) break;
+      if (Array.isArray(data)) { out.push(...data); break; }
+      if (Array.isArray(data.Items)) {
+        out.push(...data.Items);
+        const pi = data.PagingInfo || {};
+        url = (pi.HasMoreItems && pi.Bookmark)
+          ? path + (path.indexOf('?') >= 0 ? '&' : '?') + 'bookmark=' + encodeURIComponent(pi.Bookmark)
+          : null;
+      } else if (Array.isArray(data.Objects)) {
+        out.push(...data.Objects);
+        url = data.Next || null;
+      } else break;
+    }
+    return out;
+  }
+
+  function pool(items, fn, ctl, cap) {
+    ctl = ctl || { cancelled:false };
+    cap = cap || Math.max(4, net.n * 2);
+    return new Promise(resolve => {
+      let i = 0, active = 0, done = false;
+      const finish = () => { if (!done) { done = true; resolve(); } };
+      const pump = () => {
+        if (ctl.cancelled) { if (active === 0) finish(); return; }
+        while (active < cap && i < items.length) {
+          const item = items[i++];
+          active++;
+          Promise.resolve().then(() => fn(item))
+            .catch(e => dbg('at-risk task failed', e && e.message))
+            .then(() => { active--; pump(); });
+        }
+        if (active === 0 && i >= items.length) finish();
+      };
+      if (!items.length) finish(); else pump();
+    });
+  }
+
+  /* ------------------------------ course records ------------------------------
+     The dashboard read every course once at load and kept the payload, so the
+     term, department and session dates below cost no API call. */
+  function recFromCo(co, fallbackName) {
+    const s = co.Semester, d = co.Department;
+    const sid = s && (s.Identifier != null ? s.Identifier : s.Id);
+    const did = d && (d.Identifier != null ? d.Identifier : d.Id);
+    return {
+      id:       String(co.Identifier),
+      name:     String(co.Name || fallbackName || ''),
+      code:     String(co.Code || ''),
+      termId:   sid ? String(sid) : NO_ID,
+      termName: sid ? (String((s && s.Name) || '').trim() || 'Term ' + sid) : 'No term',
+      deptId:   did ? String(did) : NO_ID,
+      deptName: did ? (String((d && d.Name) || '').trim() || 'Department ' + did) : 'No department',
+      start:    co.StartDate || null,
+      end:      co.EndDate || null
+    };
+  }
+  const mine = () => coursesForTerms(selectedTerms()).map(w => recFromCo(w.co, w.courseName));
+
+  /* In session today — used for the student's OTHER courses, which the report
+     only counts while they are running. The courses picked at the top of the
+     page are scanned as picked, whether or not the term has ended. */
+  function isCurrent(c) {
+    const now = Date.now();
+    if (c.start && +new Date(c.start) > now) return false;
+    if (c.end && +new Date(c.end) < now) return false;
+    return true;
+  }
+  const excludedTerm = c => EXCLUDE_TERMS.some(t => lc(c.termName).includes(t));
+
+  /* --------------------------------- pickers --------------------------------- */
+  const P = {};
+  let openP = null;
+
+  function deptOptions() {
+    const m = new Map();
+    for (const c of mine()) {
+      if (!m.has(c.deptId)) m.set(c.deptId, { id:c.deptId, name:c.deptName, n:0 });
+      m.get(c.deptId).n++;
+    }
+    return [...m.values()].sort(byName);
+  }
+  const facKey = f => f.id ? 'u' + f.id : 'n:' + lc(f.name);
+  const teaches = (c, keys) => { const ro = U.rosters.get(c.id); return !!ro && ro.faculty.some(f => keys.has(facKey(f))); };
+  /* Brightspace names read "Surname, Given" — sort on the part before the comma. */
+  const lastName = n => { const s = String(n || '').trim(); return (s.indexOf(',') > 0 ? s.slice(0, s.indexOf(',')) : s.split(/\s+/).pop()).toLowerCase(); };
+
+  function facultyScope() {
+    const d = P.dept.picked;
+    return mine().filter(c => !d.size || d.has(c.deptId));
+  }
+  function courseRecords() {
+    const depts = P.dept.picked, fac = P.fac ? P.fac.picked : new Set();
+    return mine()
+      .filter(c => (!depts.size || depts.has(c.deptId)) && (!fac.size || teaches(c, fac)))
+      .sort(byName);
+  }
+  function courseOptions() {
+    const multiTerm = selectedTerms().length > 1;
+    return courseRecords().map(c => ({ id:c.id, name:c.name, sub:c.code + (multiTerm ? ' · ' + c.termName : '') }));
+  }
+  function facultyOptions() {
+    const m = new Map();
+    for (const c of facultyScope()) {
+      const ro = U.rosters.get(c.id);
+      if (!ro) continue;
+      for (const f of ro.faculty) {
+        const k = facKey(f);
+        if (!m.has(k)) m.set(k, { id:k, name:f.name, n:0, depts:new Set() });
+        const o = m.get(k); o.n++; o.depts.add(c.deptName);
+      }
+    }
+    return [...m.values()].map(o => ({ id:o.id, name:o.name, n:o.n, sub:[...o.depts].sort().join(' · ') }))
+      .sort((a, b) => lastName(a.name).localeCompare(lastName(b.name)) || byName(a, b));
+  }
+  function targetCourses() {
+    const recs = courseRecords();
+    return P.course.picked.size ? recs.filter(c => P.course.picked.has(c.id)) : recs;
+  }
+
+  let rosterPaint = 0;
+  function paintRosterProg(force) {
+    const now = Date.now();
+    if (!force && now - rosterPaint < 300) return;
+    rosterPaint = now;
+    const j = U.rosterJob;
+    const fails = facultyScope().filter(c => U.rosterFail.has(c.id)).length;
+    const el = $r('.js-fachint');
+    if (el) el.textContent = j
+      ? 'Reading faculty from the classlists… ' + j.done + ' / ' + j.total + ' courses'
+      : fails ? fails + ' classlist' + (fails === 1 ? '' : 's') + ' couldn\'t be read, so those courses can\'t be matched to faculty.' : '';
+    if (openP === P.fac || openP === P.course) renderOptions(openP);
+  }
+  async function ensureRosters(list) {
+    if (U.rosterJob) await U.rosterJob.promise;
+    const need = list.filter(c => !U.rosters.has(c.id) && !U.rosterFail.has(c.id));
+    if (!need.length) return;
+    const job = { done:0, total:need.length };
+    U.rosterJob = job;
+    paintRosterProg(true);
+    job.promise = pool(need, async c => {
+      try { U.rosters.set(c.id, await getRoster(c.id)); }
+      catch (e) { U.rosterFail.set(c.id, e.message || String(e)); }
+      job.done++;
+      paintRosterProg(false);
+    });
+    await job.promise;
+    U.rosterJob = null;
+    paintRosterProg(true);
+    cascade();
+  }
+
+  function makePicker(key, cfg) {
+    const menu = document.createElement('div');
+    menu.className = 'menu';
+    menu.setAttribute('role', 'listbox');
+    menu.setAttribute('aria-multiselectable', 'true');
+    menu.innerHTML =
+      '<div class="menu-top"><input type="search" placeholder="' + esc(cfg.search) + '" autocomplete="off">' +
+      '<button type="button" data-a="all">All</button><button type="button" data-a="none">None</button></div>' +
+      '<div class="menu-status" hidden></div><div class="menu-list"></div>' +
+      '<div class="menu-foot"><span>None selected</span><button type="button" data-a="done">Done</button></div>';
+    document.body.appendChild(menu);
+
+    const p = {
+      key, cfg, menu,
+      btn: $r(cfg.btn), label: $r(cfg.label), picksEl: $r(cfg.picks),
+      input: menu.querySelector('input'),
+      status: menu.querySelector('.menu-status'),
+      list: menu.querySelector('.menu-list'),
+      count: menu.querySelector('.menu-foot span'),
+      picked: new Set(), cursor: -1
+    };
+    p.btn.onclick = e => { e.stopPropagation(); openPicker(p, openP !== p); };
+    p.input.oninput = () => { p.cursor = -1; renderOptions(p); };
+    menu.addEventListener('click', e => e.stopPropagation());
+    menu.querySelector('[data-a="all"]').onclick  = () => { visibleOpts(p).forEach(o => p.picked.add(o.id)); renderOptions(p); cascade(); };
+    menu.querySelector('[data-a="none"]').onclick = () => { p.picked.clear(); renderOptions(p); cascade(); };
+    menu.querySelector('[data-a="done"]').onclick = () => { openPicker(p, false); p.btn.focus(); };
+    P[key] = p;
+    return p;
+  }
+  function visibleOpts(p) {
+    const q = p.input.value.trim().toLowerCase();
+    return p.cfg.options().filter(o => !q || o.name.toLowerCase().includes(q) || String(o.sub || '').toLowerCase().includes(q));
+  }
+  function placeMenu(p) {
+    const b = p.btn.getBoundingClientRect(), m = p.menu;
+    const w = Math.max(300, b.width);
+    m.style.left  = Math.max(6, Math.min(b.left, window.innerWidth - w - 6)) + 'px';
+    m.style.width = w + 'px';
+    const below = window.innerHeight - b.bottom;
+    if (below < 260 && b.top > below) { m.style.top = ''; m.style.bottom = (window.innerHeight - b.top + 4) + 'px'; }
+    else { m.style.bottom = ''; m.style.top = (b.bottom + 4) + 'px'; }
+  }
+  function openPicker(p, on) {
+    if (openP && openP !== p) openPicker(openP, false);
+    p.menu.dataset.open = on ? '1' : '0';
+    p.btn.setAttribute('aria-expanded', String(!!on));
+    if (on) {
+      openP = p;
+      placeMenu(p);
+      p.input.value = ''; p.cursor = -1;
+      renderOptions(p);                 // rebuilt from the current terms every time it opens
+      p.input.focus();
+      if (p === P.fac || (p === P.course && P.fac.picked.size)) ensureRosters(facultyScope());
+    } else if (openP === p) openP = null;
+  }
+  function renderOptions(p) {
+    const list = visibleOpts(p);
+    const st = p.cfg.status ? p.cfg.status() : '';
+    p.status.hidden = !st; p.status.textContent = st;
+    const keepScroll = p.list.scrollTop;
+    if (!list.length) {
+      p.list.innerHTML = '<div class="menu-empty">' + esc(st ? 'Reading faculty…' : p.cfg.empty) + '</div>';
+    } else {
+      p.list.innerHTML = list.map((o, i) =>
+        '<div class="opt" role="option" data-id="' + esc(o.id) + '" data-i="' + i + '" aria-selected="' + p.picked.has(o.id) + '">' +
+          '<span class="box"></span><span class="nm">' + esc(o.name) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' +
+          (o.n != null ? '<span class="id">' + o.n + (o.n === 1 ? ' course' : ' courses') + '</span>' : '') +
+        '</div>').join('');
+      [...p.list.querySelectorAll('.opt')].forEach(el => {
+        el.onclick = () => togglePick(p, el.dataset.id);
+        el.onmouseenter = () => { p.cursor = Number(el.dataset.i); paintCursorP(p); };
+      });
+    }
+    p.list.scrollTop = keepScroll;
+    paintCursorP(p);
+    p.count.textContent = p.picked.size ? p.picked.size + ' selected' : 'None selected';
+  }
+  const paintCursorP = p => [...p.list.querySelectorAll('.opt')].forEach(el => el.classList.toggle('cursor', Number(el.dataset.i) === p.cursor));
+
+  /* Picking must not close the menu, so patch the one row that changed. */
+  function togglePick(p, id) {
+    if (p.picked.has(id)) p.picked.delete(id); else p.picked.add(id);
+    const el = p.list.querySelector('.opt[data-id="' + cssId(id) + '"]');
+    if (el) el.setAttribute('aria-selected', String(p.picked.has(id)));
+    p.count.textContent = p.picked.size ? p.picked.size + ' selected' : 'None selected';
+    cascade();
+  }
+  function renderChips(p, opts) {
+    const picked = opts.filter(o => p.picked.has(o.id));
+    const MAX = 8;
+    p.picksEl.innerHTML = picked.slice(0, MAX).map(o =>
+      '<span class="pick" title="' + esc(o.name) + '"><span>' + esc(o.name) + '</span>' +
+      '<button type="button" data-id="' + esc(o.id) + '" aria-label="Remove ' + esc(o.name) + '">&times;</button></span>').join('') +
+      (picked.length > MAX ? '<span class="pick more">+' + (picked.length - MAX) + ' more</span>' : '');
+    [...p.picksEl.querySelectorAll('button')].forEach(b => b.onclick = e => { e.stopPropagation(); togglePick(p, b.dataset.id); });
+  }
+
+  /* Keeps department -> courses -> faculty consistent against the terms picked
+     at the top: a choice that no longer exists under them is dropped. */
+  function cascade() {
+    if (!U || !P.dept) return;
+    const hasTerms = selectedTerms().length > 0 && !!state.courses;
+    const prune = (p, opts) => {
+      const ok = new Set(opts.map(o => o.id));
+      [...p.picked].forEach(id => { if (!ok.has(id)) p.picked.delete(id); });
+      return opts;
+    };
+    const dOpts = prune(P.dept, hasTerms ? deptOptions() : []);
+    // never drop a pick while the classlists it depends on are still arriving
+    const fOpts = U.rosterJob ? facultyOptions() : prune(P.fac, hasTerms ? facultyOptions() : []);
+    const cOpts = U.rosterJob ? courseOptions() : prune(P.course, hasTerms ? courseOptions() : []);
+    const hasD = P.dept.picked.size > 0, hasF = P.fac.picked.size > 0;
+
+    P.dept.btn.disabled   = !hasTerms || !dOpts.length;
+    P.fac.btn.disabled    = !hasTerms;
+    P.course.btn.disabled = !hasTerms || !(hasD || hasF);
+
+    const lbl = (p, opts, none, many) => {
+      const picked = opts.filter(o => p.picked.has(o.id));
+      p.label.textContent = !picked.length ? none : picked.length === 1 ? picked[0].name : picked.length + ' ' + many + ' selected';
+    };
+    if (!hasTerms) P.dept.label.textContent = 'Select a term at the top first';
+    else if (!dOpts.length) P.dept.label.textContent = 'No departments in those terms';
+    else lbl(P.dept, dOpts, hasF ? 'Any department' : 'Select a department…', 'departments');
+
+    if (!hasTerms) P.fac.label.textContent = 'Select a term at the top first';
+    else lbl(P.fac, fOpts, 'Any faculty', 'faculty');
+
+    if (!hasTerms || !(hasD || hasF)) P.course.label.textContent = 'Pick a department or faculty first';
+    else lbl(P.course, cOpts, 'All ' + cOpts.length + ' course' + (cOpts.length === 1 ? '' : 's') + (hasF ? ' they teach' : ' in the department'), 'courses');
+
+    renderChips(P.dept, dOpts); renderChips(P.fac, fOpts); renderChips(P.course, cOpts);
+
+    const ready = hasTerms && (hasD || hasF);
+    U.runBtn.disabled = U.running || !ready;
+    if (!U.running) {
+      const n = targetCourses().length;
+      U.hintEl.textContent = !ready ? (U.lastRun || '')
+        : (hasF && U.rosterJob) ? 'Matching courses to faculty…'
+        : plural(n, 'course') + ' will be scanned.' + (U.lastRun ? ' · ' + U.lastRun : '');
+    }
+  }
+
+  /* ======================= HTML PAGES (classlist, attendance) =======================
+     The page's own readAllPages walks a grid with its Next button. These grids
+     can run to hundreds of rows, so this one also switches the grid to its
+     largest page size, returns it to page 1 (Brightspace remembers the page a
+     grid was left on), and re-reads with a longer wait only when a wait ran out
+     AND somebody is still missing — a slow page can cost time but never drop a
+     student. */
+  function findTable(doc, want) {
+    let best = null;
+    for (const tbl of [...doc.querySelectorAll('table')]) {
+      let heads = [...tbl.querySelectorAll('thead th')];
+      if (!heads.length) { const r0 = tbl.querySelector('tr'); if (r0) heads = [...r0.children]; }
+      const idx = {};
+      heads.forEach((h, i) => {
+        const t = cellText(h);
+        if (!t || t.length > 40) return;
+        for (const k of Object.keys(want)) if (idx[k] == null && want[k].test(t)) idx[k] = i;
+      });
+      if (Object.keys(want).some(k => idx[k] == null)) continue;
+      const tb = tbl.querySelector('tbody');
+      const rows = (tb ? [...tb.querySelectorAll(':scope > tr')] : [...tbl.querySelectorAll('tr')].slice(1))
+        .filter(tr => !tr.querySelector('th') || tr.querySelector('td'));
+      if (!best || rows.length > best.rows.length) best = { idx, rows };
+    }
+    return best;
+  }
+
+  /* The grid's rows-per-page menu ("20 per page" … "250 per page"). */
+  function perPageSelect(doc) {
+    for (const sel of [...doc.querySelectorAll('select')]) {
+      const opts = [...sel.options].map(o => ({ value:o.value, n:parseInt((o.textContent || '').replace(/[^\d]/g, ''), 10), txt:o.textContent || '' }));
+      if (opts.length < 2 || !opts.every(o => Number.isFinite(o.n)) || !opts.some(o => /per\s*page/i.test(o.txt) || /^\s*\d+\s*$/.test(o.txt))) continue;
+      if (opts.some(o => /\bof\b/i.test(o.txt))) continue;   // "1 of 3" is the page picker, not the size menu
+      const best = opts.find(o => o.n === 250) || opts.reduce((a, b) => b.n > a.n ? b : a);
+      const cur = opts.find(o => o.value === sel.value) || opts[0];
+      return { sel, best, current: cur.n };
+    }
+    return null;
+  }
+  /* The grid's page picker ("1 of 3"), and which page is showing. */
+  function pageNumSelect(doc) {
+    for (const sel of [...doc.querySelectorAll('select')]) {
+      const o = [...sel.options];
+      if (o.length && o.every(x => /^\s*\d+\s+of\s+\d+\s*$/i.test(x.textContent || ''))) return { sel, index: Math.max(0, sel.selectedIndex), pages: o.length };
+    }
+    return null;
+  }
+  /* Brightspace's own grid control inside the frame (UI.GC(gridId)) — its
+     SetPageSize / SetPageNum are what the page's menus call; firing a change
+     event on the <select> does nothing. */
+  function gridControl(iframe, doc) {
+    let win = null; try { win = iframe.contentWindow; } catch (e) { return null; }
+    if (!win || !win.UI || typeof win.UI.GC !== 'function') return null;
+    for (const t of [...doc.querySelectorAll('table[id]')]) {
+      try { const g = win.UI.GC(t.id); if (g && typeof g.SetPageSize === 'function') return { id: t.id, g }; } catch (e) {}
+    }
+    return null;
+  }
+  /* More rows than this page shows: a Next control, a "1 of N" picker past 1,
+     or a full page under a size menu that can go bigger. */
+  function morePages(doc, rows) {
+    if (findNextButton(doc)) return true;
+    const pn = pageNumSelect(doc);
+    if (pn && (pn.pages > 1 || pn.index > 0)) return true;
+    const ps = perPageSelect(doc);
+    return !!(ps && ps.best.n > ps.current && rows >= ps.current);
+  }
+
+  async function readAllPages(path, parse, enough, expected) {
+    const html = await getHTML(path, { ok404:null });
+    if (html == null) return null;
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const first = parse(doc);
+    if (state.demo) return first;
+    const complete = rs => (enough && enough(rs)) || (expected > 0 && rs.length >= expected);
+    if (enough ? complete(first) : !morePages(doc, first.length)) return first;
+    if (enough && !morePages(doc, first.length)) return first;   // nothing to page through
+    let best = first;
+    const quick = await withIframe(() => pageViaIframe(path, parse, C.gridQuickMs));
+    if (quick && quick.rows.length >= best.length) best = quick.rows;
+    /* Re-read only on evidence pages went unread: stuck on a Next page, or the
+       page-size switch timed out and fewer rows than the course has. A student
+       who simply isn't in the grid is no reason to read it again. */
+    const stuck = quick && !complete(best) && (quick.timedOutNext || (quick.timedOutSize && (!(expected > 0) || best.length < expected)));
+    if (stuck) {
+      const slow = await withIframe(() => pageViaIframe(path, parse, C.gridWaitMs));
+      if (slow && slow.rows.length > best.length) best = slow.rows;
+      U.pageRetries++;
+    }
+    return best;
+  }
+  async function waitDoc(iframe, ms) {
+    const t0 = Date.now();
+    for (;;) {
+      let d = null;
+      try { d = iframe.contentDocument; } catch (e) { return null; }
+      if (d && d.readyState === 'complete' && d.querySelector('table')) return d;
+      if (Date.now() - t0 > ms) return d && d.querySelector('table') ? d : null;
+      await sleep(150);
+    }
+  }
+  /* Resolves as soon as the grid shows different rows (in-place redraw or a new
+     page) and holds steady for a moment — no fixed wait for a reload that may
+     never come. */
+  async function waitChange(iframe, oldSig, read, ms) {
+    const t0 = Date.now();
+    let last = null, steady = 0;
+    while (Date.now() - t0 < ms) {
+      await sleep(120);
+      let d = null;
+      try { d = iframe.contentDocument; } catch (e) { return null; }
+      if (!d || d.readyState !== 'complete' || !d.querySelector('table')) { last = null; steady = 0; continue; }
+      const c = read(d);
+      if (!c.s || c.s === oldSig) { last = null; steady = 0; continue; }
+      if (last && last.s === c.s) { if (++steady >= 2) return { doc:d, cur:c }; }
+      else { last = c; steady = 0; }
+    }
+    return null;
+  }
+  async function pageViaIframe(path, parse, waitMs) {
+    let timedOutSize = false, timedOutNext = false;
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.cssText = 'position:fixed;left:-99999px;top:0;width:1280px;height:900px;border:0;visibility:hidden;';
+    const all = [];
+    const read = d => { try { const p = parse(d); return { p, s: JSON.stringify([p.length, p[0], p[p.length - 1]]) }; } catch (e) { return { p:[], s:'' }; } };
+    document.body.appendChild(iframe);
+    try {
+      const loaded = waitLoad(iframe, 25000);
+      iframe.src = ORIGIN + path;
+      await loaded;
+      let doc = await waitDoc(iframe, 8000);
+      if (!doc) return null;
+      let cur = read(doc);
+      const ps = perPageSelect(doc);
+      const ctl = gridControl(iframe, doc);
+      if (ctl) {
+        /* 1. biggest page size (Brightspace saves it, so later scans need no frame) */
+        if (ps && ps.best && ps.best.n > ps.current) {
+          try { ctl.g.SetPageSize(String(ps.best.n), true); } catch (e) { dbg('SetPageSize failed', e.message); }
+          const r = await waitChange(iframe, cur.s, read, waitMs);
+          if (r) { doc = r.doc; cur = r.cur; } else timedOutSize = true;
+        }
+        /* 2. back to page 1 — Brightspace remembers the page a grid was left on */
+        const pn = pageNumSelect(doc), c2 = gridControl(iframe, doc);
+        if (pn && pn.index > 0 && c2 && typeof c2.g.SetPageNum === 'function') {
+          try { c2.g.SetPageNum('1', true); } catch (e) { dbg('SetPageNum failed', e.message); }
+          const r = await waitChange(iframe, cur.s, read, waitMs);
+          if (r) { doc = r.doc; cur = r.cur; } else timedOutSize = true;
+        }
+      } else if (ps && ps.best && ps.sel.value !== ps.best.value) {
+        try { ps.sel.value = ps.best.value; ps.sel.dispatchEvent(new Event('change', { bubbles:true })); }
+        catch (e) { dbg('page size change failed', e.message); }
+        const r = await waitChange(iframe, cur.s, read, waitMs);
+        if (r) { doc = r.doc; cur = r.cur; }
+        else { timedOutSize = true; const d = iframe.contentDocument; if (d && d.querySelector('table')) { doc = d; cur = read(d); } }
+      }
+      all.push(...cur.p);
+      for (let i = 0; i < CONFIG.maxClasslistPages; i++) {
+        const btn = findNextButton(doc);
+        if (!btn) break;
+        try { btn.click(); } catch (e) { break; }
+        const r = await waitChange(iframe, cur.s, read, waitMs);
+        if (!r) { timedOutNext = true; break; }
+        doc = r.doc; cur = r.cur; all.push(...cur.p);
+      }
+      return { rows: all, timedOutSize, timedOutNext };
+    } catch (e) { dbg('iframe paging failed', e.message); return all.length ? { rows: all, timedOutNext: true } : null; }
+    finally { try { iframe.src = 'about:blank'; } catch (e) {} try { iframe.remove(); } catch (e) {} }
+  }
+
+  const NAME_HDR = /^(?!.*user\s*name)(?!.*first)(?!.*last\s*name)(?!.*last\s*access).*\b(name|learner|student)\b/i;
+  function parseClasslistRows(doc) {
+    const g = findTable(doc, { role:/\brole\b/i, name:NAME_HDR, last:/last\s*access/i }) || findTable(doc, { role:/\brole\b/i, name:NAME_HDR });
+    if (!g) return [];
+    return g.rows.map(tr => {
+      const c = [...tr.children];
+      if (c.length <= Math.max(g.idx.role, g.idx.name)) return null;
+      const links = [...c[g.idx.name].querySelectorAll('a')].map(a => cellText(a)).filter(t => /[A-Za-z]/.test(t));
+      const name = (links.find(t => /,/.test(t)) || links[0] || cellText(c[g.idx.name])).replace(/\s*\([^)]*\)\s*$/, '');
+      const lastText = g.idx.last != null && c[g.idx.last] ? cellText(c[g.idx.last]) : '';
+      return { name, role: cellText(c[g.idx.role]), last: parseDate(lastText), hasLast: g.idx.last != null };
+    }).filter(Boolean);
+  }
+
+  /* Names in Brightspace pages read "Surname, Given"; the API gives First/Last.
+     Several keys per person so either form matches. */
+  function nameKeys(first, last, display) {
+    const k = new Set();
+    const f = normName(first), l = normName(last);
+    if (f && l) { k.add(l + ' ' + f); k.add(f + ' ' + l); }
+    if (display) {
+      k.add(normName(display));
+      const d = String(display);
+      if (d.indexOf(',') > 0) k.add(normName(d.split(',').slice(1).join(' ') + ' ' + d.split(',')[0]));
+    }
+    return [...k].filter(Boolean);
+  }
+
+  /* Registers list: Register Name | Cause for Concern (%) | # of Sessions. */
+  const rowCells = row => [...row.children].filter(c => c.tagName === 'TD' || c.tagName === 'TH');
+  function parseRegisters(doc, html) {
+    let regs = [];
+    for (const table of [...doc.querySelectorAll('table')]) {
+      const rows = [...table.querySelectorAll('tr')];
+      let hi = -1, heads = null;
+      for (let i = 0; i < rows.length && i < 8; i++) {
+        const t = rowCells(rows[i]).map(c => cellText(c).toLowerCase());
+        if (t.some(x => x.indexOf('register') >= 0) && t.some(x => x.indexOf('session') >= 0)) { hi = i; heads = t; break; }
+      }
+      if (hi < 0) continue;
+      let nameIdx = heads.findIndex(h => h.indexOf('register') >= 0 && h.indexOf('name') >= 0);
+      if (nameIdx < 0) nameIdx = heads.findIndex(h => h.indexOf('register') >= 0);
+      const sessIdx = heads.findIndex(h => h.indexOf('session') >= 0 && h.indexOf('concern') < 0);
+      const concIdx = heads.findIndex(h => h.indexOf('concern') >= 0);
+      if (nameIdx < 0 || sessIdx < 0) continue;
+      for (let r = hi + 1; r < rows.length; r++) {
+        const cells = rowCells(rows[r]);
+        if (cells.length <= Math.max(nameIdx, sessIdx)) continue;
+        const link = cells[nameIdx].querySelector('a[href*="data_list"], a[href*="registerId"]');
+        const name = link ? cellText(link) : cellText(cells[nameIdx]);
+        if (!name && !link) continue;
+        const sm = cellText(cells[sessIdx]).match(/\d+/);
+        const cm = concIdx >= 0 && cells[concIdx] ? cellText(cells[concIdx]).match(/\d+(\.\d+)?/) : null;
+        const href = link ? link.getAttribute('href') : '';
+        const idm = (href || '').match(/registerId=(\d+)/i);
+        regs.push({ name: name || '(unnamed register)', sessions: sm ? parseInt(sm[0], 10) : 0, concern: cm ? Number(cm[0]) : null, registerId: idm ? idm[1] : null });
+      }
+      if (regs.length) break;
+    }
+    if (!regs.length) {   // no header row recognised: key off the register links
+      const seen = new Set();
+      for (const a of [...doc.querySelectorAll('a[href*="registerId="]')]) {
+        const m = (a.getAttribute('href') || '').match(/registerId=(\d+)/i);
+        if (!m || seen.has(m[1])) continue; seen.add(m[1]);
+        const row = a.closest('tr');
+        const nums = row ? rowCells(row).map(cellText).filter(x => /^\d+$/.test(x)) : [];
+        regs.push({ name: cellText(a) || '(unnamed register)', sessions: nums.length ? parseInt(nums[nums.length - 1], 10) : 0, concern: null, registerId: m[1] });
+      }
+    }
+    if (regs.length) return { registers: regs };
+    const body = (doc.body && doc.body.textContent) || '';
+    if (NO_REGISTERS_RE.test(body) || NO_REGISTERS_RE.test(html || '')) return { registers: [], none: true };
+    return { registers: [], unread: true };
+  }
+
+  /* Attendance data: one row per learner — a name link, then a mark per session
+     ("-" = not taken). The grid with the most such rows wins. */
+  function parseAttendanceGrid(doc) {
+    let best = [];
+    for (const table of [...doc.querySelectorAll('table')]) {
+      const out = [];
+      for (const tr of [...table.querySelectorAll('tr')]) {
+        if (tr.querySelector('table')) continue;
+        const cells = rowCells(tr);
+        if (cells.length < 2 || cells.every(c => c.tagName === 'TH')) continue;
+        let ni = -1, link = null;
+        for (let i = 0; i < cells.length; i++) {
+          const a = [...cells[i].querySelectorAll('a')].find(x => /[A-Za-z]{2}/.test(cellText(x)) && cellText(x).length > 3);
+          if (a) { ni = i; link = a; break; }
+        }
+        if (ni < 0) continue;
+        const marks = []; let pct = null;
+        for (let i = ni + 1; i < cells.length; i++) {
+          let t = cellText(cells[i]).toUpperCase();
+          if (!t) { const img = cells[i].querySelector('img[alt],img[title]'); if (img) t = String(img.getAttribute('alt') || img.getAttribute('title') || '').trim().toUpperCase(); }
+          if (MARKS.has(t)) marks.push(t);
+          else if (/^\d+(\.\d+)?\s*%$/.test(t)) pct = parseFloat(t);
+        }
+        if (!marks.length && pct == null && !cells.slice(ni + 1).some(c => /^-$/.test(cellText(c)))) continue;
+        const blob = [link.getAttribute('href'), link.getAttribute('onclick'), tr.innerHTML.slice(0, 2000)].join(' ');
+        const um = blob.match(/(?:userId|UserId|uid|ui)=(\d+)/) || blob.match(/[?&(,'"](?:userid|user)[=,'"\s:]+(\d{3,})/i);
+        out.push({ uid: um ? um[1] : null, name: cellText(link).replace(/\s*\([^)]*\)\s*$/, ''), marks, pct });
+      }
+      if (out.length > best.length) best = out;
+    }
+    return best;
+  }
+
+  /* --------------------------------- roster --------------------------------- */
+  async function getRoster(ou) {
+    let items = null;
+    try { items = await getList('/d2l/api/lp/' + LP() + '/enrollments/orgUnits/' + ou + '/users/'); }
+    catch (e) { dbg('roster api failed', ou, e.message); }
+    if (items) {
+      const students = [], faculty = [];
+      for (const it of items) {
+        const u = it.User || {}, role = lc(it.Role && it.Role.Name);
+        const rec = { id:String(u.Identifier), name:String(u.DisplayName || ((u.FirstName || '') + ' ' + (u.LastName || '')).trim() || 'User ' + u.Identifier),
+                      role:(it.Role && it.Role.Name) || '', email: u.EmailAddress || '', orgId: u.OrgDefinedId || '' };
+        if (ROLE_STU.has(role)) students.push(rec);
+        else if (ROLE_FAC.has(role)) faculty.push(rec);
+      }
+      return { students, faculty, source:'api' };
+    }
+    const rows = await readAllPages('/d2l/lms/classlist/classlist.d2l?ou=' + ou, parseClasslistRows) || [];
+    return {
+      students: rows.filter(r => ROLE_STU.has(lc(r.role))).map(r => ({ id:null, name:r.name, role:r.role })),
+      faculty:  rows.filter(r => ROLE_FAC.has(lc(r.role))).map(r => ({ id:null, name:r.name, role:r.role })),
+      source:'classlist'
+    };
+  }
+
+  /* ============================== GRADES ==============================
+     The Department Grades math — points or weighted, drops, bonus, exempt,
+     and the exclude-flag override, which this shares with that report.
+     Returns { pct, share }, where share is how much of the final grade has
+     been graded so far, or null when nothing is graded. */
+  function currentGrade(cfg, scoreMap) {
+    const { allObjects, categories, gradingSystem, finalCalcObj } = cfg;
+    const isWeighted = gradingSystem === 'Weighted';
+    const CAP = (finalCalcObj && finalCalcObj.CanExceedMaxPoints === true) ? Infinity : 100;
+
+    const catMeta = {};
+    categories.forEach(cat => {
+      if (cat.Weight != null && !cat.ExcludeFromFinalGrade) {
+        catMeta[String(cat.Id)] = { weight: parseFloat(cat.Weight), canExceed: cat.CanExceedMax === true,
+                                    dropLowest: cat.NumberOfLowestToDrop || 0, dropHighest: cat.NumberOfHighestToDrop || 0 };
+      }
+    });
+    const overrides = isWeighted ? excludeOverrides(allObjects, scoreMap, catMeta) : new Set();
+    const allItems = allObjects.filter(o => o.GradeType === 'Numeric' && o.MaxPoints > 0 && (!o.ExcludeFromFinalGradeCalculation || overrides.has(o.Id)));
+    if (!allItems.length) return null;
+
+    if (!isWeighted) {
+      let gradedRegMax = 0, totalRegMax = 0, curNum = 0;
+      allItems.forEach(o => {
+        const val = scoreMap[String(o.Id)];
+        if (val && val.IsExempt) return;
+        const graded = val && val.PointsNumerator != null;
+        const pts = graded ? val.PointsNumerator : 0;
+        if (o.IsBonus) { if (graded) curNum += pts; }
+        else { totalRegMax += o.MaxPoints; if (graded) { gradedRegMax += o.MaxPoints; curNum += pts; } }
+      });
+      if (!totalRegMax || gradedRegMax === 0) return null;
+      return { pct: clamp1dp(curNum / gradedRegMax * 100, 0, CAP), share: gradedRegMax / totalRegMax };
+    }
+
+    const rawCatItems = {}, uncatItems = [];
+    allItems.forEach(o => {
+      const val = scoreMap[String(o.Id)];
+      if (val && val.IsExempt) return;
+      const catId = (o.CategoryId && o.CategoryId !== 0) ? String(o.CategoryId) : null;
+      const graded = !!(val && val.PointsNumerator != null);
+      const pts = graded ? val.PointsNumerator : 0;
+      if (catId != null && catMeta[catId] != null) (rawCatItems[catId] = rawCatItems[catId] || []).push({ o, graded, pts });
+      else uncatItems.push({ o, graded, pts });
+    });
+
+    const buckets = [];
+    Object.entries(rawCatItems).forEach(([catId, items]) => {
+      const meta = catMeta[catId];
+      const regGraded = items.filter(x => !x.o.IsBonus && x.graded);
+      const bonuses = items.filter(x => x.o.IsBonus);
+      let kept = [...regGraded];
+      const drops = Math.min(meta.dropLowest + meta.dropHighest, regGraded.length);
+      if (drops > 0) {
+        const drop = new Set();
+        [...regGraded].sort((a, b) => a.pts - b.pts).slice(0, meta.dropLowest).forEach(x => drop.add(x));
+        [...regGraded].sort((a, b) => b.pts - a.pts).slice(0, meta.dropHighest).forEach(x => drop.add(x));
+        kept = regGraded.filter(x => !drop.has(x));
+      }
+      let curEarned = 0, curMax = 0;
+      kept.forEach(x => { curEarned += x.pts; curMax += x.o.MaxPoints; });
+      bonuses.forEach(x => { if (x.graded) curEarned += x.pts; });
+      buckets.push({ weight: meta.weight, canExceed: meta.canExceed, isBonusOnly: false, hasGrades: curMax > 0, curEarned, curMax });
+    });
+    uncatItems.forEach(({ o, graded, pts }) => {
+      const w = (o.Weight != null) ? parseFloat(o.Weight) : null;
+      if (!w || w <= 0) return;
+      const canExceed = o.CanExceedMaxPoints === true;
+      if (o.IsBonus) buckets.push({ weight: w, canExceed, isBonusOnly: true, hasGrades: graded, maxPossible: o.MaxPoints, curPts: graded ? pts : 0 });
+      else buckets.push({ weight: w, canExceed, isBonusOnly: false, hasGrades: graded, curEarned: pts, curMax: graded ? o.MaxPoints : 0 });
+    });
+    if (!buckets.length) return null;
+
+    let curWeightedSum = 0, gradedW = 0, totalW = 0, curBonusAdd = 0;
+    buckets.forEach(b => {
+      if (b.weight === 0) return;
+      if (b.isBonusOnly) {
+        if (!b.maxPossible || !b.hasGrades) return;
+        const c = (b.curPts / b.maxPossible) * b.weight;
+        curBonusAdd += b.canExceed ? c : Math.min(c, b.weight);
+        return;
+      }
+      totalW += b.weight;
+      if (b.hasGrades && b.curMax > 0) {
+        const c = (b.curEarned / b.curMax) * b.weight;
+        curWeightedSum += b.canExceed ? c : Math.min(c, b.weight);
+        gradedW += b.weight;
+      }
+    });
+    if (gradedW === 0 && curBonusAdd === 0) return null;
+    const catPct = gradedW > 0 ? curWeightedSum / gradedW * 100 : 0;
+    return { pct: clamp1dp(catPct + curBonusAdd, 0, CAP), share: totalW > 0 ? gradedW / totalW : 1 };
+  }
+
+  async function gradeConfig(ou) {
+    const [objs, cats, setup] = await Promise.all([
+      getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/'),
+      getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/categories/').catch(() => []),
+      getJSON('/d2l/api/le/' + LE() + '/' + ou + '/grades/setup/').catch(() => null)
+    ]);
+    let gradingSystem = 'Points';
+    if (setup && setup.GradingSystem != null) {
+      const gs = setup.GradingSystem;
+      gradingSystem = typeof gs === 'number' ? (['Points', 'Weighted', 'Formula', 'PassFail'][gs] || 'Points') : String(gs);
+    }
+    return { allObjects: objs, categories: cats, gradingSystem, finalCalcObj: objs.find(o => o.GradeType === 'FinalCalculated') || null };
+  }
+
+  function courseKind(code) {
+    const n = String(code || '').toUpperCase().replace(/[-_\s]/g, '');
+    const su = C.grade.suCodes.some(p => n.includes(String(p).toUpperCase().replace(/[-_\s]/g, '')));
+    const book = !su && C.grade.gradebookOnlyPrefixes.some(p => n.startsWith(String(p).toUpperCase().replace(/[-_\s]/g, '')));
+    return su ? 'su' : book ? 'book' : 'normal';
+  }
+
+  /* ============================== ONE COURSE ============================== */
+  const TOOL_NAME_PLAIN = { dropbox:'Dropbox', quiz:'Quiz', discussion:'Discussion' };
+  const pastDue = it => { const r = it.due || it.end; return !!(r && +new Date(r) < Date.now() && (!it.start || +new Date(it.start) < Date.now())); };
+  const toolUrl = {
+    dropbox:    (ou, id) => ORIGIN + '/d2l/lms/dropbox/admin/mark/folder_submissions_users.d2l?db=' + id + '&ou=' + ou,
+    quiz:       (ou, id) => ORIGIN + '/d2l/lms/quizzing/admin/mark/quiz_mark_users.d2l?qi=' + id + '&ou=' + ou,
+    discussion: (ou, id) => ORIGIN + '/d2l/le/' + ou + '/discussions/topics/' + id + '/View',
+    grade:      (ou, id) => ORIGIN + '/d2l/lms/grades/admin/enter/grade_item_edit.d2l?objectId=' + id + '&ou=' + ou
+  };
+  const toolListUrl = {
+    dropbox:    ou => ORIGIN + '/d2l/lms/dropbox/admin/folders_manage.d2l?ou=' + ou,
+    quiz:       ou => ORIGIN + '/d2l/lms/quizzing/admin/quizzes_manage.d2l?ou=' + ou,
+    discussion: ou => ORIGIN + '/d2l/le/' + ou + '/discussions/List',
+    grade:      ou => ORIGIN + '/d2l/lms/grades/admin/enter/user_list_view.d2l?ou=' + ou
+  };
+  const courseUrls = ou => ({
+    home:      ORIGIN + '/d2l/home/' + ou,
+    grades:    ORIGIN + '/d2l/lms/grades/admin/enter/user_list_view.d2l?ou=' + ou,
+    classlist: ORIGIN + '/d2l/lms/classlist/classlist.d2l?ou=' + ou,
+    registers: ORIGIN + '/d2l/lms/attendance/registers/registers_list.d2l?ou=' + ou,
+    register:  id => ORIGIN + '/d2l/lms/attendance/attendance/data_list.d2l?registerId=' + id + '&ou=' + ou
+  });
+  async function attempt(fn) { try { return await fn(); } catch (e) { return { error: (e && e.message) || String(e) }; } }
+  const failed = x => !!(x && x.error && !Array.isArray(x));
+
+  /* Which grade items count toward the final grade. Left out: items excluded
+     from the final grade (unless the override shows Brightspace still counts
+     them), bonus items, items in a category excluded from the final grade,
+     and in a weighted gradebook any item weighted 0 or in a category weighted
+     0. Item weights inside a category are only judged when that category
+     weights its items. */
+  function countsTowardFinal(gconf) {
+    if (!gconf) return () => new Set();
+    const { allObjects, categories, gradingSystem } = gconf;
+    const weighted = gradingSystem === 'Weighted';
+    const cats = new Map(categories.map(c => [String(c.Id), c]));
+    const catMeta = {};
+    categories.forEach(cat => { if (cat.Weight != null && !cat.ExcludeFromFinalGrade) catMeta[String(cat.Id)] = { weight: parseFloat(cat.Weight), canExceed: cat.CanExceedMax === true, dropLowest: cat.NumberOfLowestToDrop || 0, dropHighest: cat.NumberOfHighestToDrop || 0 }; });
+    const items = allObjects.filter(o => o.GradeType === 'Numeric' && o.MaxPoints > 0 && !o.IsBonus);
+    const w = v => parseFloat(v) || 0;
+    const catUsesItemWeights = new Set(items.filter(o => o.CategoryId && w(o.Weight) > 0).map(o => String(o.CategoryId)));
+    const base = items.filter(o => {
+      const cid = o.CategoryId ? String(o.CategoryId) : null, cat = cid && cats.get(cid);
+      if (cat && cat.ExcludeFromFinalGrade) return false;
+      if (!weighted) return true;
+      if (cat) return w(cat.Weight) > 0 && (!catUsesItemWeights.has(cid) || w(o.Weight) > 0);
+      return w(o.Weight) > 0;
+    });
+    return sm => {
+      const over = weighted ? excludeOverrides(allObjects, sm, catMeta) : new Set();
+      return new Set(base.filter(o => !o.ExcludeFromFinalGradeCalculation || over.has(o.Id)).map(o => String(o.Id)));
+    };
+  }
+
+  /* users: null = every student, or a Set of ids (pass 2 reads only the
+     students it needs from a course outside the filter). */
+  async function scanCourse(c, users) {
+    const ou = c.id;
+    const res = { c, users: users ? new Set(users) : 'all', faculty: [], students: new Map(), kind: courseKind(c.code), regs: [], items: 0 };
+
+    const [roster, classlist, gconf, folders, quizzes, forums, regPage] = await Promise.all([
+      attempt(async () => { const ro = U.rosters.get(ou) || await getRoster(ou); U.rosters.set(ou, ro); return ro; }),
+      attempt(() => getList('/d2l/api/le/' + LE() + '/' + ou + '/classlist/')),
+      attempt(() => gradeConfig(ou)),
+      attempt(() => getList('/d2l/api/le/' + LE() + '/' + ou + '/dropbox/folders/')),
+      attempt(() => getList('/d2l/api/le/' + LE() + '/' + ou + '/quizzes/')),
+      attempt(() => getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/')),
+      attempt(() => getHTML('/d2l/lms/attendance/registers/registers_list.d2l?ou=' + ou, { ok404:null }))
+    ]);
+    if (failed(roster)) { res.error = 'Couldn\'t read the classlist — ' + roster.error; return res; }
+    res.faculty = roster.faculty.map(f => f.name);
+
+    const cl = failed(classlist) ? [] : classlist;
+    const clById = new Map(cl.map(u => [String(u.Identifier), u]));
+    const laFromApi = cl.length && cl.some(u => 'LastAccessed' in u);
+    const studs = roster.students.filter(s => s.id && (!users || users.has(s.id)));
+    for (const s of studs) {
+      const u = clById.get(s.id) || {};
+      res.students.set(s.id, {
+        id: s.id, name: s.name, first: u.FirstName || '', last: u.LastName || '',
+        email: u.Email || s.email || U.emails.get(s.id) || '', orgId: u.OrgDefinedId || s.orgId || '', username: u.Username || '',
+        lastAccess: laFromApi ? toDate(u.LastAccessed) : undefined,
+        grade: null, missing: [], att: null, act: null
+      });
+    }
+    if (!res.students.size) return res;
+    const S = [...res.students.values()];
+    const nameIdx = new Map();
+    S.forEach(s => nameKeys(s.first, s.last, s.name).forEach(k => { if (!nameIdx.has(k)) nameIdx.set(k, s); }));
+    res.nameIdx = nameIdx;
+    res.laPage = !laFromApi;   // last access comes from the classlist page, read in pass 3
+
+    const jobs = [];
+
+    /* 1 — current grade per student (also gives exemptions and paper grades). */
+    const scoreMaps = new Map();
+    if (gconf && !failed(gconf)) {
+      for (const s of S) jobs.push(async () => {
+        try {
+          const vals = await getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/values/' + s.id + '/');
+          const sm = {}; vals.forEach(v => { if (v.GradeObjectIdentifier != null) sm[String(v.GradeObjectIdentifier)] = v; });
+          scoreMaps.set(s.id, sm);
+          s.grade = { g: currentGrade(gconf, sm) };
+        } catch (e) { s.grade = { error: e.message }; }
+      });
+    } else if (failed(gconf)) S.forEach(s => { s.grade = { error: 'Couldn\'t read the gradebook — ' + gconf.error }; });
+
+    /* 3 — missing work. Stage A lists the items; who turned something in
+       (stage B) is read only for items that can count: past due, or not due
+       yet but somebody already has a 0 on it. */
+    const work = [];
+    if (!failed(folders)) folders.filter(f => !f.IsHidden && Number(f.FolderType || 0) === 0).forEach(f => {
+      const it = { tool:'dropbox', id:String(f.Id), name:String(f.Name || ''), due:f.DueDate, start:f.Availability && f.Availability.StartDate, end:f.Availability && f.Availability.EndDate, gradeItemId: f.GradeItemId ? String(f.GradeItemId) : null, done:new Set() };
+      it.past = pastDue(it);
+      it.fetch = async () => {
+        try {
+          const ents = await getList('/d2l/api/le/' + LE() + '/' + ou + '/dropbox/folders/' + it.id + '/submissions/');
+          // a file turned in — a published 0 with nothing submitted is still missing
+          ents.forEach(e => { const id = String((e.Entity || {}).EntityId); if ((e.Submissions || []).length) it.done.add(id); });
+        } catch (e) { it.error = e.message; }
+      };
+      work.push(it);
+    });
+    if (!failed(quizzes)) quizzes.filter(q => q.IsActive !== false).forEach(q => {
+      const it = { tool:'quiz', id:String(q.QuizId), name:String(q.Name || ''), due:q.DueDate, start:q.StartDate, end:q.EndDate, gradeItemId: q.GradeItemId ? String(q.GradeItemId) : null, done:new Set() };
+      it.past = pastDue(it);
+      it.fetch = async () => {
+        try { (await getList('/d2l/api/le/' + LE() + '/' + ou + '/quizzes/' + it.id + '/attempts/')).forEach(a => it.done.add(String(a.UserId))); }
+        catch (e) { it.error = e.message; }
+      };
+      work.push(it);
+    });
+    if (!failed(forums)) forums.filter(f => !f.IsHidden).forEach(f => jobs.push(async () => {
+      let topics = [];
+      try { topics = await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/' + f.ForumId + '/topics/'); } catch (e) { return; }
+      topics.filter(t => !t.IsHidden).forEach(t => {
+        const scored = (t.ScoreOutOf != null && Number(t.ScoreOutOf) > 0) || !!t.GradeItemId;
+        if (!scored) return;                               // ungraded topics never count
+        const it = { tool:'discussion', id:String(t.TopicId), name:String(t.Name || ''), due:t.DueDate, start:t.StartDate || t.UnlockStartDate, end:t.EndDate || t.UnlockEndDate, gradeItemId: t.GradeItemId ? String(t.GradeItemId) : null, done:new Set() };
+        it.past = !!t.DueDate && pastDue(it);              // no due date: only a 0 with no post counts
+        it.fetch = async () => {
+          try { (await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/' + f.ForumId + '/topics/' + t.TopicId + '/posts/')).forEach(p => { if (!p.IsDeleted) it.done.add(String(p.PostingUserId)); }); }
+          catch (e) { it.error = e.message; }
+        };
+        work.push(it);
+      });
+    }));
+
+    /* 4 — attendance: the register list now, the grids in pass 3. */
+    let regInfo = null;
+    if (!failed(regPage) && regPage != null) regInfo = parseRegisters(new DOMParser().parseFromString(regPage, 'text/html'), regPage);
+    res.regInfo = regInfo;
+
+    await pool(jobs, fn => fn(), U.ctl, 64);   // stage A
+
+    /* Grade items a folder, quiz or topic feeds. Topics usually link only
+       through the grade item's AssociatedTool, so match by item id (name
+       breaks a tie). */
+    const gradeObjs = gconf && !failed(gconf) ? gconf.allObjects.filter(o => o.GradeType === 'Numeric' && o.MaxPoints > 0 && !o.IsBonus) : [];
+    const claimed = new Set(work.map(it => it.gradeItemId).filter(Boolean));
+    for (const it of work) {
+      if (it.gradeItemId) continue;
+      const hits = gradeObjs.filter(o => o.AssociatedTool && String(o.AssociatedTool.ToolItemId) === it.id && !claimed.has(String(o.Id)));
+      const pick = hits.find(o => lc(o.Name) === lc(it.name)) || (hits.length === 1 ? hits[0] : null);
+      if (pick) { it.gradeItemId = String(pick.Id); claimed.add(it.gradeItemId); }
+    }
+    for (const it of work) {   // last resort: a grade item with the same name
+      if (it.gradeItemId) continue;
+      const hit = gradeObjs.find(o => !claimed.has(String(o.Id)) && lc(o.Name) === lc(it.name));
+      if (hit) { it.gradeItemId = String(hit.Id); claimed.add(it.gradeItemId); }
+    }
+    const linked = new Set(work.map(it => it.gradeItemId).filter(Boolean));
+    const counts = countsTowardFinal(gconf && !failed(gconf) ? gconf : null);
+    const countingBy = new Map(S.map(s => [s.id, counts(scoreMaps.get(s.id) || {})]));
+    const countsForAnyone = new Set(); countingBy.forEach(set => set.forEach(id => countsForAnyone.add(id)));
+    const zeroIds = new Set();
+    scoreMaps.forEach(sm => Object.values(sm).forEach(v => { if (v && !v.IsExempt && v.PointsNumerator != null && Number(v.PointsNumerator) === 0) zeroIds.add(String(v.GradeObjectIdentifier)); }));
+
+    /* stage B — only items that can end up as missing work */
+    const judged = work.filter(it => it.gradeItemId && countsForAnyone.has(it.gradeItemId) && (it.past || zeroIds.has(it.gradeItemId)));
+    await pool(judged.map(it => it.fetch), fn => fn(), U.ctl, 64);
+
+    const now = Date.now();
+    const started = c.start ? (now - +new Date(c.start)) / DAY : Infinity;
+    res.items = judged.filter(it => it.past).length;
+    res.workErrors = judged.filter(it => it.error).map(it => TOOL_NAME_PLAIN[it.tool] + ' "' + it.name + '": ' + it.error);
+    const gradeItems = gradeObjs.map(o => ({ id:String(o.Id), name:String(o.Name || '') }));
+    for (const s of S) {
+      s.act = res.laPage ? { na:true, pending:true } : activityOf(s, started, now);
+      const sm = scoreMaps.get(s.id) || {};
+      const counting = countingBy.get(s.id) || new Set();
+      const zero = v => !!(v && !v.IsExempt && v.PointsNumerator != null && Number(v.PointsNumerator) === 0);
+      s.missing = judged.filter(it => {
+        if (it.error) return false;
+        if (!it.gradeItemId || !counting.has(it.gradeItemId)) return false;   // doesn't count toward the final grade
+        const v = it.gradeItemId && sm[it.gradeItemId];
+        if (v && v.IsExempt) return false;
+        if (it.done.has(s.id)) return false;                        // turned something in — a 0 here is a grade, not missed work
+        if (it.past) return !(v && Number(v.PointsNumerator) > 0);  // past due, nothing in, not graded another way
+        return zero(v);                                             // not due yet: only a 0 with nothing turned in
+      }).map(it => ({ tool: it.tool, id: it.id, name: it.name, due: toDate(it.due || it.end), zero: zero(it.gradeItemId && sm[it.gradeItemId]) }));
+      /* A 0 on anything else — LTI links, in-class, paper, manual entry — is missed work. */
+      gradeItems.forEach(g => { if (!linked.has(g.id) && counting.has(g.id) && zero(sm[g.id])) s.missing.push({ tool:'grade', id:g.id, name:g.name, due:null, zero:true }); });
+      s.missing.sort((a, b) => (a.due || Infinity) - (b.due || Infinity));
+    }
+
+    res.started = started;
+    res.attPages = !!(regInfo && regInfo.registers.some(r => r.sessions > 0 && r.registerId));
+    if (res.attPages) S.forEach(s => { s.att = { na:true, pending:true }; });
+    else attendanceOf(res);   // no register with sessions: nothing to read
+    res.pagesDone = !res.attPages && !res.laPage;
+    return res;
+  }
+
+  function activityOf(s, started, now) {
+    if (s.lastAccess === undefined) return { na:true };
+    const days = s.lastAccess ? Math.max(0, Math.floor((now - s.lastAccess) / DAY)) : null;
+    return { last: s.lastAccess, days, never: !s.lastAccess, flag: s.lastAccess ? days >= C.inactiveDays : started >= C.inactiveDays };
+  }
+
+  /* Attendance per student, across registers (each register's rows already read). */
+  function attendanceOf(res) {
+    const regInfo = res.regInfo, S = [...res.students.values()];
+    if (regInfo) {
+      S.forEach(s => { s.attRegs = []; });
+      for (const r of regInfo.registers) {
+        for (const row of (r.rows || [])) {
+          const s = (row.uid && res.students.get(row.uid)) || res.nameIdx.get(normName(row.name));
+          if (!s) continue;
+          const known = row.marks.filter(m => MARKS.has(m));
+          const earned = known.reduce((t, m) => t + MARKS.get(m), 0);
+          const per = { reg: r, sessions: known.length, pct: known.length ? earned / known.length : row.pct,
+                        concern: r.concern != null ? r.concern : C.attendance.defaultConcern,
+                        absences: known.filter(m => MARKS.get(m) === 0).length };
+          per.flag = per.pct != null && per.sessions >= C.attendance.minSessions && per.pct < per.concern;
+          s.attRegs.push(per);
+        }
+      }
+    }
+    for (const s of S) {
+      if (!regInfo) { s.att = { na:true, why:'unread' }; continue; }
+      const regs = s.attRegs || [];
+      if (!regs.length) { s.att = { na:true, why: regInfo.registers.some(r => r.error) ? 'unread' : regInfo.registers.length ? 'nomarks' : 'noreg' }; continue; }
+      const marked = regs.reduce((t, x) => t + x.sessions, 0);
+      const pct = marked ? regs.reduce((t, x) => t + (x.pct || 0) * x.sessions, 0) / marked : regs[0].pct;
+      const worst = regs.find(x => x.flag) || regs[0];
+      s.att = { pct, sessions: marked, absences: regs.reduce((t, x) => t + x.absences, 0), concern: worst.concern,
+                regId: worst.reg.registerId, flag: regs.some(x => x.flag), na: pct == null && !marked, why:'nomarks' };
+    }
+  }
+
+  /* Pass 3: the Brightspace pages. Full page loads, so only for courses with a
+     student who will be listed. */
+  async function readPages(res) {
+    const ou = res.c.id, jobs = [];
+    if (res.laPage) jobs.push(async () => {
+      try {
+        const need = [...res.students.values()];
+        const ro = U.rosters.get(ou);
+        const rows = await readAllPages('/d2l/lms/classlist/classlist.d2l?ou=' + ou, parseClasslistRows,
+          rs => { const got = new Set(rs.map(r => res.nameIdx.get(normName(r.name))).filter(Boolean)); return need.every(s => got.has(s)); },
+          ro ? ro.students.length + ro.faculty.length : 0);
+        if (rows && rows.length && rows[0].hasLast) rows.forEach(r => { const s = res.nameIdx.get(normName(r.name)); if (s) s.lastAccess = r.last; });
+      } catch (e) { dbg('classlist page failed', ou, e.message); }
+      const now = Date.now();
+      res.students.forEach(s => { s.act = activityOf(s, res.started, now); });
+    });
+    if (res.attPages) res.regInfo.registers.filter(r => r.sessions > 0 && r.registerId).forEach(r => jobs.push(async () => {
+      const need = [...res.students.values()];
+      const enough = rs => { const got = new Set(rs.map(x => (x.uid && res.students.get(x.uid)) || res.nameIdx.get(normName(x.name))).filter(Boolean)); return need.every(s => got.has(s)); };
+      const ro = U.rosters.get(ou);
+      try { r.rows = await readAllPages('/d2l/lms/attendance/attendance/data_list.d2l?registerId=' + r.registerId + '&ou=' + ou, parseAttendanceGrid, enough, ro ? ro.students.length : 0) || []; }
+      catch (e) { r.error = e.message; }
+    }));
+    await Promise.all(jobs.map(fn => fn()));
+    if (res.attPages) attendanceOf(res);
+    res.pagesDone = true;
+  }
+
+  /* ============================== FLAGS + SCORE ============================== */
+  function gradeLevel(c, s) {
+    const k = courseKind(c.code);
+    if (k === 'book') return { level:'book' };
+    if (!s.grade) return { level:'none' };
+    if (s.grade.error) return { level:'err', error: s.grade.error };
+    const g = s.grade.g;
+    if (!g) return { level:'none' };
+    const fail = k === 'su' ? C.grade.suFailing : C.grade.failing;
+    const risk = k === 'su' ? C.grade.suAtRisk  : C.grade.atRisk;
+    if (g.share < C.grade.minGradedShare) return { level:'early', pct:g.pct, share:g.share };
+    return { level: g.pct < fail ? 'fail' : g.pct < risk ? 'risk' : 'ok', pct:g.pct, share:g.share, fail, risk };
+  }
+  function flagsFor(c, s) {
+    const g = gradeLevel(c, s);
+    const W = C.weights;
+    const f = {
+      g,
+      grade:      g.level === 'fail' || g.level === 'risk',
+      missing:    s.missing.length >= C.missingMin,
+      attendance: !!(s.att && s.att.flag),
+      inactive:   !!(s.act && s.act.flag)
+    };
+    const parts = [];
+    if (f.grade) parts.push(['Grade ' + g.pct + '%', g.level === 'fail' ? W.grade : W.grade * 0.75]);
+    if (f.missing) parts.push([s.missing.length + ' missing', W.missing * Math.min(1.5, 1 + 0.25 * (s.missing.length - C.missingMin))]);
+    if (f.attendance) parts.push(['Attendance ' + Math.round(s.att.pct) + '%', W.attendance]);
+    if (f.inactive) parts.push([s.act.never ? 'Never accessed' : s.act.days + ' days since access', W.inactive * (s.act.never ? 1.25 : 1)]);
+    f.parts = parts;
+    f.score = parts.reduce((t, p) => t + p[1], 0);
+    f.any = parts.length > 0;
+    return f;
+  }
+
+  /* One record per student: every current course they're in that was read. */
+  function buildStudents() {
+    const scopeSet = new Set(U.scope);
+    const inScope = new Set();
+    scopeSet.forEach(id => { const r = U.results.get(id); if (r) r.students.forEach((s, uid) => inScope.add(uid)); });
+    const others = U.othersOn();
+    const map = new Map();
+    for (const [cid, r] of U.results) {
+      const allowed = scopeSet.has(cid) ? null : (uid => { const set = U.userCourses.get(uid); return set ? set.has(cid) : false; });
+      if (!scopeSet.has(cid) && !others) continue;
+      for (const [uid, s] of r.students) {
+        if (!inScope.has(uid) || (allowed && !allowed(uid))) continue;
+        if (!map.has(uid)) map.set(uid, { id:uid, name:s.name, email:'', orgId:'', rows:[] });
+        const st = map.get(uid);
+        if (!st.email) st.email = s.email || U.emails.get(uid) || '';
+        if (!st.orgId && s.orgId) st.orgId = s.orgId;
+        if (s.first && s.last) st.sort = (s.last + ', ' + s.first);
+        st.rows.push({ r, s, inScope: scopeSet.has(cid), f: flagsFor(r.c, s) });
+      }
+    }
+    const out = [...map.values()];
+    out.forEach(st => {
+      st.rows.sort((a, b) => (b.inScope - a.inScope) || (b.f.score - a.f.score) || a.r.c.name.localeCompare(b.r.c.name));
+      st.score = Math.round(st.rows.reduce((t, x) => t + x.f.score, 0) * 100) / 100;
+      st.has = { grade:false, missing:false, attendance:false, inactive:false };
+      st.rows.forEach(x => ['grade', 'missing', 'attendance', 'inactive'].forEach(k => { if (x.f[k]) st.has[k] = true; }));
+      st.types = Object.values(st.has).filter(Boolean).length;
+      st.flags = st.rows.reduce((t, x) => t + x.f.parts.length, 0);
+      const low = st.rows.filter(x => x.f.grade).map(x => x.f.g.pct);
+      st.lowGrade = low.length ? Math.min(...low) : Infinity;   // lowest flagged grade sorts first
+    });
+    out.sort((a, b) => (a.lowGrade - b.lowGrade) || (b.score - a.score) || (b.types - a.types) || String(a.sort || a.name).localeCompare(String(b.sort || b.name)));
+    U.students = out;
+  }
+
+  /* --------------------------------- tooltip ---------------------------------
+     Its own node: the page's #tip is driven with .hidden by the content and
+     attendance shelves, and sharing one element would make each clear the
+     other's. */
+  (function tips() {
+    const tip = document.createElement('div');
+    tip.className = 'rtip';
+    tip.setAttribute('role', 'tooltip');
+    document.body.appendChild(tip);
+    const show = g => { tip.innerHTML = g.getAttribute('data-rtip'); tip.style.display = 'block'; };
+    document.addEventListener('mouseover', e => {
+      const g = e.target.closest && e.target.closest('[data-rtip]');
+      if (!g) { tip.style.display = 'none'; return; }
+      show(g);
+    });
+    document.addEventListener('focusin', e => {
+      const g = e.target.closest && e.target.closest('[data-rtip]');
+      if (!g) { tip.style.display = 'none'; return; }
+      show(g);
+      const b = g.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8)) + 'px';
+      tip.style.top = (b.bottom + h + 8 > window.innerHeight ? b.top - h - 6 : b.bottom + 6) + 'px';
+    });
+    document.addEventListener('focusout', () => { tip.style.display = 'none'; });
+    document.addEventListener('mousemove', e => {
+      if (tip.style.display !== 'block') return;
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      let l = e.clientX + 14, t = e.clientY + 14;
+      if (l + w > window.innerWidth - 8) l = e.clientX - w - 14;
+      if (t + h > window.innerHeight - 8) t = e.clientY - h - 14;
+      tip.style.left = l + 'px'; tip.style.top = t + 'px';
+    });
+  })();
+
+  /* ================================ RENDERING ================================ */
+  const KEYS = ['grade', 'missing', 'attendance', 'inactive'];
+  const KEY_LABEL = { grade:'Grade', missing:'Missing work', attendance:'Attendance', inactive:'Last access' };
+  const MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>';
+  const TOOL_ICON = {
+    dropbox:    '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M13.85 3.15l-2.99-3A.507.507 0 0 0 10.5 0H5.4A1.417 1.417 0 0 0 4 1.43v11.14A1.417 1.417 0 0 0 5.4 14h7.2a1.417 1.417 0 0 0 1.4-1.43V3.5a.47.47 0 0 0-.15-.35z"/></svg>',
+    quiz:       '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M14.6 0H3.4A1.417 1.417 0 0 0 2 1.43v15.14A1.417 1.417 0 0 0 3.4 18h11.2a1.417 1.417 0 0 0 1.4-1.43V1.43A1.417 1.417 0 0 0 14.6 0z"/></svg>',
+    discussion: '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M16 0H8a2 2 0 0 0-2 2v2h4a4 4 0 0 1 4 4v1h2a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2zM10 6H2a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2v2a1 1 0 0 0 1.7.7L6 15h4a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z"/></svg>',
+    grade:      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>'
+  };
+  const TOOL_NAME = { dropbox:'Dropbox', quiz:'Quiz', discussion:'Discussion', grade:'Grade item' };
+  const RCARET = '<span class="rcaret" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span>';
+  const pct1 = v => (Math.round(v * 10) / 10) + '%';
+  const listed = st => st.flags > 0 && (!C.onlyGradeFlagged || st.has.grade);
+
+  const studentsHost = () => $r('.js-students');
+
+  function counts() {
+    const s = U.students.filter(listed);
+    return {
+      checked: U.students.length, all: s.length,
+      grade: s.filter(x => x.has.grade).length,
+      missing: s.filter(x => x.has.missing).length,
+      attendance: s.filter(x => x.has.attendance).length,
+      inactive: s.filter(x => x.has.inactive).length,
+      multi: s.filter(x => x.types >= 2).length
+    };
+  }
+
+  function warnHTML() {
+    const bits = [];
+    if (U.noPhase2) bits.push('<div class="banner warn"><b>Other courses not included</b>' + esc(U.noPhase2) + '</div>');
+    const bad = U.scope.map(id => U.results.get(id)).filter(r => r && r.error);
+    if (bad.length) bits.push('<div class="banner warn"><b>' + plural(bad.length, 'course') + ' couldn\'t be read</b>' +
+      bad.slice(0, 8).map(r => esc(r.c.name)).join(' · ') + (bad.length > 8 ? ' …' : '') + '</div>');
+    return bits.join('');
+  }
+
+  function renderShell(host) {
+    host.innerHTML = warnHTML() +
+      '<div class="rcats js-cats"></div>' +
+      '<div class="rsumline"><span class="js-filternote"></span><span class="js-skipnote"></span></div>' +
+      '<div class="toolbar"><div class="tabs"></div>' +
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+          '<input class="search js-search" type="search" placeholder="Search student, ID, or course…" value="' + esc(U.search) + '">' +
+          '<button type="button" class="btn ghost sm js-expand">Expand all</button>' +
+          '<button type="button" class="btn ghost sm js-collapse">Collapse all</button>' +
+          '<button type="button" class="btn ghost sm js-csv">Download CSV</button>' +
+          '<button type="button" class="btn ghost sm js-xlsx">Download Excel</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="rclist-wrap"><div class="rclist">' +
+        '<div class="rgrid rshead">' +
+          '<div></div><div>Student</div><div class="r">Courses</div><div class="r">Grade</div>' +
+          '<div class="r">Missing work</div><div class="r">Attendance</div><div class="r">Last access</div>' +
+        '</div>' +
+        '<div class="js-students"></div>' +
+        '<div class="rempty js-empty" hidden></div>' +
+      '</div></div>';
+
+    host.querySelector('.js-search').oninput = e => { U.search = e.target.value; renderList(); };
+    host.querySelector('.js-expand').onclick = () => { visibleStudents().forEach(s => U.open.add(s.id)); renderList(); };
+    host.querySelector('.js-collapse').onclick = () => { U.open.clear(); renderList(); };
+    host.querySelector('.js-csv').onclick  = exportRadarCSV;
+    host.querySelector('.js-xlsx').onclick = exportRadarXLSX;
+
+    const toggle = el => {
+      const node = el.closest('.rstu'); if (!node) return;
+      const id = node.dataset.id;
+      if (U.open.has(id)) U.open.delete(id); else U.open.add(id);
+      paintStudent(id);
+      const h = studentsHost().querySelector('.rstu[data-id="' + cssId(id) + '"] .rsrow');
+      if (h) h.focus({ preventScroll:true });
+    };
+    const list = host.querySelector('.js-students');
+    list.addEventListener('click', e => {
+      if (e.target.closest('a')) return;             // links do their own thing
+      const el = e.target.closest('[data-act]'); if (el) toggle(el);
+    });
+    list.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const el = e.target.closest('[data-act]');
+      if (el && e.target === el) { e.preventDefault(); toggle(el); }
+    });
+
+    renderCats();
+    renderList();
+  }
+
+  function renderCats() {
+    const host = $r('.js-cats');
+    if (!host) return;
+    const c = counts();
+    const defs = [
+      { k:'all',        n:c.all,        label: C.onlyGradeFlagged ? 'Below the grade cutoff' : 'Flagged students', cls:'red' },
+      { k:'multi',      n:c.multi,      label:'2+ kinds of flag', cls:'red' },
+      C.onlyGradeFlagged ? null : { k:'grade', n:c.grade, label:'Grade', cls:'orange' },
+      { k:'missing',    n:c.missing,    label:'Missing work',     cls:'orange' },
+      { k:'attendance', n:c.attendance, label:'Attendance',       cls:'orange' },
+      { k:'inactive',   n:c.inactive,   label:'Last access',      cls:'orange' }
+    ];
+    host.innerHTML = defs.filter(Boolean).map(d =>
+      '<button type="button" class="rcat ' + d.cls + '" data-k="' + d.k + '" aria-pressed="' + (U.filter === d.k) + '">' +
+        '<span class="n">' + fmt(d.n) + '</span><span class="k">' + d.label + '</span></button>').join('');
+    [...host.querySelectorAll('.rcat')].forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      U.filter = (U.filter === k && k !== 'all') ? 'all' : k;
+      renderCats(); renderList();
+    });
+    const sc = U.scope.length, rd = U.scope.filter(id => U.results.has(id)).length;
+    const others = [...U.results.keys()].filter(id => !U.scope.includes(id)).length;
+    const note = $r('.js-skipnote');
+    if (note) note.textContent = fmt(c.checked) + ' students checked · ' + rd + ' of ' + plural(sc, 'course') + ' in the filter' +
+      (others && U.othersOn() ? ' · ' + plural(others, 'other course') : '');
+  }
+
+  function visibleStudents() {
+    const q = U.search.trim().toLowerCase();
+    return U.students.filter(st => {
+      if (!listed(st)) return false;
+      if (U.filter === 'multi' && st.types < 2) return false;
+      if (KEYS.includes(U.filter) && !st.has[U.filter]) return false;
+      if (q) {
+        const hay = (st.name + ' ' + st.email + ' ' + st.orgId + ' ' +
+          st.rows.map(x => x.r.c.name + ' ' + x.r.c.code + ' ' + x.r.c.termName + ' ' + x.r.faculty.join(' ')).join(' ')).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderList() {
+    const host = studentsHost();
+    if (!host) return;
+    const list = visibleStudents();
+    const empty = $r('.js-empty');
+    empty.hidden = list.length > 0;
+    empty.textContent = U.students.length && !U.students.some(listed)
+      ? (U.running ? 'No flags yet — still reading…' : C.onlyGradeFlagged ? 'No student is below the grade cutoff.' : 'No student has a flag.')
+      : 'Nothing matches that filter.';
+    const fn = $r('.js-filternote');
+    if (fn) fn.textContent = U.filter === 'all' ? ''
+      : 'Showing ' + (U.filter === 'multi' ? 'students with 2+ kinds of flag' : KEY_LABEL[U.filter].toLowerCase() + ' flags') + ' — click the tile again to clear.';
+    host.innerHTML = list.map(st =>
+      '<div class="rstu' + (U.open.has(st.id) ? ' open' : '') + '" data-id="' + esc(st.id) + '">' +
+        studentRow(st) + (U.open.has(st.id) ? '<div class="rsbody">' + studentBody(st) + '</div>' : '') +
+      '</div>').join('');
+  }
+  function paintStudent(id) {
+    const host = studentsHost();
+    const node = host && host.querySelector('.rstu[data-id="' + cssId(id) + '"]');
+    const st = U.students.find(x => x.id === id);
+    if (!node || !st) return;
+    node.classList.toggle('open', U.open.has(id));
+    node.innerHTML = studentRow(st) + (U.open.has(id) ? '<div class="rsbody">' + studentBody(st) + '</div>' : '');
+  }
+
+  const mailto = st => st.email
+    ? 'mailto:' + encodeURIComponent(st.email).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Checking in on your courses')
+    : '';
+
+  /* Rows are ordered by the lowest flagged grade, then the weighted risk score;
+     the score itself isn't shown. */
+  function studentRow(st) {
+    const flagged = k => st.rows.filter(x => x.f[k]);
+    const multi = n => n > 1 ? '<div class="rmulti">in ' + n + ' courses</div>' : '';
+    const g = flagged('grade'), m = flagged('missing'), a = flagged('attendance'), i = flagged('inactive');
+    const gCell = g.length
+      ? (() => { const w = g.reduce((x, y) => y.f.g.pct < x.f.g.pct ? y : x); return '<span class="badge ' + (w.f.g.level === 'fail' ? 'red' : 'orange') + '">' + pct1(w.f.g.pct) + '</span>' + multi(g.length); })()
+      : '<span class="rok">—</span>';
+    const mN = m.reduce((t, x) => t + x.s.missing.length, 0);
+    const mCell = m.length ? '<span class="badge red">' + mN + '</span>' + multi(m.length) : '<span class="rok">—</span>';
+    const aCell = a.length
+      ? (() => { const w = a.reduce((x, y) => y.s.att.pct < x.s.att.pct ? y : x); return '<span class="badge red">' + Math.round(w.s.att.pct) + '%</span>' + multi(a.length); })()
+      : '<span class="rok">—</span>';
+    const iCell = i.length
+      ? (() => { const nev = i.some(x => x.s.act.never); const d = Math.max(...i.filter(x => !x.s.act.never).map(x => x.s.act.days), 0);
+                 return '<span class="badge red">' + (nev ? 'Never' : d + 'd') + '</span>' + multi(i.length); })()
+      : '<span class="rok">—</span>';
+    return '<div class="rgrid rsrow" role="button" tabindex="0" aria-expanded="' + U.open.has(st.id) + '" data-act="stu">' +
+      '<div>' + RCARET + '</div>' +
+      '<div><div class="rsname">' +
+        (st.email ? '<a href="' + esc(mailto(st)) + '" target="_blank" rel="noopener" title="Email ' + esc(st.name) + '">' + esc(st.name) + MAIL + '</a>' : esc(st.name)) +
+        '</div><div class="rsmeta">' + esc(st.orgId || '') + (st.orgId && st.email ? ' · ' : '') +
+        (st.email ? '<a class="mail" href="' + esc(mailto(st)) + '" target="_blank" rel="noopener" title="Email ' + esc(st.name) + '">' + esc(st.email) + '</a>' : (st.orgId ? '' : 'No email on file')) +
+        '</div></div>' +
+      '<div class="r"><span class="rcnum">' + st.rows.length + '</span></div>' +
+      '<div class="r rcellv">' + gCell + '</div>' +
+      '<div class="r rcellv">' + mCell + '</div>' +
+      '<div class="r rcellv">' + aCell + '</div>' +
+      '<div class="r rcellv">' + iCell + '</div>' +
+    '</div>';
+  }
+
+  /* Declared widths, because every student renders their own table — left to
+     size themselves, one long course name shifts that table and the column
+     boundaries zig-zag down the list. */
+  const COURSE_COLS = '<colgroup><col><col style="width:150px"><col style="width:128px">' +
+    '<col style="width:196px"><col style="width:128px"><col style="width:120px"></colgroup>';
+
+  function studentBody(st) {
+    let html = '<div class="rctbl-wrap"><table class="rctbl">' + COURSE_COLS +
+      '<thead><tr><th>Course</th><th>Instructor</th><th>Grade</th><th>Missing work</th><th>Attendance</th><th>Last access</th></tr></thead><tbody>';
+    for (const x of st.rows) {
+      const c = x.r.c, L = courseUrls(c.id);
+      html += '<tr' + (x.f.any ? ' class="rflag"' : '') + '>' +
+        '<td class="rcn" title="' + esc(c.name) + '"><a href="' + esc(L.home) + '" target="_blank" rel="noopener">' + esc(c.name) + '</a>' +
+          (x.inScope ? '' : '<span class="rtag" title="Not in the filter — one of the student\'s other current courses that you have access to">Other</span>') +
+          '<small>' + esc(c.code || '—') + ' · ' + esc(c.deptName) + '</small></td>' +
+        '<td title="' + esc(x.r.faculty.join(', ')) + '">' + (x.r.faculty.length ? esc(x.r.faculty.join('; ')) : '<span class="never">No faculty</span>') + '</td>' +
+        '<td>' + gradeCell(x, L) + '</td>' +
+        '<td>' + missingCell(x, c.id) + '</td>' +
+        '<td>' + attCell(x, L) + '</td>' +
+        '<td>' + actCell(x, L) + '</td>' +
+      '</tr>';
+    }
+    return html + '</tbody></table></div>';
+  }
+
+  const link = (href, cls, inner, title) =>
+    '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + inner + '</a>';
+
+  function gradeCell(x, L) {
+    const g = x.f.g;
+    switch (g.level) {
+      case 'fail': return link(L.grades, 'badge red', pct1(g.pct), 'Failing (below ' + g.fail + '%) — ' + Math.round(g.share * 100) + '% of the course graded') + '<span class="rsub2">' + Math.round(g.share * 100) + '% graded</span>';
+      case 'risk': return link(L.grades, 'badge orange', pct1(g.pct), 'Below ' + g.risk + '% — ' + Math.round(g.share * 100) + '% of the course graded') + '<span class="rsub2">' + Math.round(g.share * 100) + '% graded</span>';
+      case 'ok':   return link(L.grades, 'badge green', pct1(g.pct), Math.round(g.share * 100) + '% of the course graded');
+      case 'early':return link(L.grades, 'badge none', pct1(g.pct), 'Only ' + Math.round(g.share * 100) + '% of the course graded — not flagged yet') + '<span class="rsub2">too early</span>';
+      case 'book': return link(L.grades, 'badge none', 'Gradebook', 'Grades aren\'t calculated for this program — open the gradebook');
+      case 'err':  return '<span class="rerr" title="' + esc(g.error) + '">!</span>';
+      default:     return link(L.grades, 'badge none', 'No grades', 'Nothing graded yet');
+    }
+  }
+  function missingCell(x, ou) {
+    const items = x.s.missing, r = x.r, errs = r.workErrors || [];
+    const warn = errs.length ? ' <span class="rerr" title="' + esc(plural(errs.length, 'item') + ' couldn\'t be read: ' + errs.join(' · ')) + '">!</span>' : '';
+    if (!items.length) return '<span class="rok">None</span>' + warn + '<span class="rsub2">' + plural(r.items || 0, 'past-due item') + ' checked</span>';
+    const by = {};
+    items.forEach(it => (by[it.tool] = by[it.tool] || []).push(it));
+    const red = x.f.missing ? ' red' : '';
+    return '<div class="rchips">' + Object.keys(by).map(t => {
+      const list = by[t];
+      const href = list.length === 1 ? toolUrl[t](ou, list[0].id) : toolListUrl[t](ou);
+      const tip = '<b>' + TOOL_NAME[t] + ' — ' + list.length + ' missing</b>' +
+        list.map(it => '<br>' + esc(it.name) + (it.zero ? ' <span class=d>· graded 0</span>' : '') + (it.due ? ' <span class=d>· due ' + fmtD(it.due) + '</span>' : '')).join('');
+      return '<a class="rchip' + red + ' rhas-tip" href="' + esc(href) + '" target="_blank" rel="noopener" data-rtip="' + esc(tip) + '">' +
+        TOOL_ICON[t] + list.length + ' ' + TOOL_NAME[t] + '</a>';
+    }).join('') + '</div>';
+  }
+  function attCell(x, L) {
+    const a = x.s.att;
+    if (!a || a.na) {
+      const why = !a ? 'Not read' : a.why === 'noreg' ? 'No register' : a.why === 'unread' ? 'Couldn\'t read' : 'Not taken yet';
+      return link(L.registers, 'badge none', why, 'Open the Attendance tool');
+    }
+    const tip = Math.round(a.pct) + '% over ' + plural(a.sessions, 'marked session') + ' · ' + plural(a.absences, 'absence') + ' · cause for concern below ' + a.concern + '%';
+    const cls = a.flag ? 'red' : a.sessions < C.attendance.minSessions ? 'none' : 'green';
+    return link(a.regId ? L.register(a.regId) : L.registers, 'badge ' + cls, Math.round(a.pct) + '%', tip) + '<span class="rsub2">' + plural(a.absences, 'absence') + '</span>';
+  }
+  function actCell(x, L) {
+    const a = x.s.act;
+    if (!a || a.na) return link(L.classlist, 'badge none', 'Unknown', 'Last access couldn\'t be read');
+    if (a.never) return link(L.classlist, 'badge ' + (a.flag ? 'red' : 'none'), 'Never', 'Hasn\'t opened the course');
+    const cls = a.flag ? 'red' : a.days >= Math.ceil(C.inactiveDays / 2) ? 'yellow' : 'green';
+    return link(L.classlist, 'badge ' + cls, a.days + 'd', 'Last accessed ' + fmtDT(a.last)) + '<span class="rsub2">' + fmtD(a.last) + '</span>';
+  }
+
+  /* --------------------------------- exports --------------------------------- */
+  function exportRows() {
+    const students = [], courses = [];
+    for (const st of visibleStudents()) {
+      students.push({
+        Student: st.name, OrgDefinedId: st.orgId, Email: st.email,
+        GradeFlag: st.has.grade ? 'Yes' : '', MissingWorkFlag: st.has.missing ? 'Yes' : '',
+        AttendanceFlag: st.has.attendance ? 'Yes' : '', InactiveFlag: st.has.inactive ? 'Yes' : '',
+        FlaggedCourses: st.rows.filter(x => x.f.any).length, CurrentCourses: st.rows.length
+      });
+      for (const x of st.rows) {
+        const c = x.r.c, g = x.f.g, a = x.s.att || {}, t = x.s.act || {};
+        courses.push({
+          Student: st.name, OrgDefinedId: st.orgId, Email: st.email,
+          Term: c.termName, Department: c.deptName, Course: c.name, Code: c.code, OrgUnitId: c.id,
+          InFilter: x.inScope ? 'Yes' : 'No', Instructor: x.r.faculty.join('; '),
+          CurrentGrade: g.pct != null ? g.pct : '',
+          PercentGraded: g.share != null ? Math.round(g.share * 100) : '',
+          GradeStatus: { fail:'Failing', risk:'At risk', ok:'OK', early:'Too early', book:'Gradebook only', none:'No grades', err:'Error' }[g.level] || '',
+          MissingCount: x.s.missing.length,
+          MissingItems: x.s.missing.map(it => (it.tool === 'grade' ? 'Grade item' : TOOL_NAME[it.tool]) + ': ' + it.name + (it.zero ? ' (0)' : '')).join('; '),
+          AttendancePct: a.pct != null ? Math.round(a.pct * 10) / 10 : '',
+          SessionsMarked: a.sessions != null ? a.sessions : '',
+          Absences: a.absences != null ? a.absences : '',
+          ConcernBelow: a.concern != null ? a.concern : '',
+          LastAccessed: t.last ? fmtDT(t.last) : t.never ? 'Never' : '',
+          DaysSinceAccess: t.days != null ? t.days : '',
+          Flags: x.f.parts.map(p => p[0]).join('; '),
+          Link: ORIGIN + '/d2l/home/' + c.id
+        });
+      }
+    }
+    return { students, courses };
+  }
+  const FILE = 'brightspace_at_risk';
+  function exportRadarCSV() {
+    const { courses } = exportRows();
+    if (!courses.length) return;
+    exportCSV(Object.keys(courses[0]).map(k => [k, r => r[k]]), courses, FILE);
+  }
+  function exportRadarXLSX() {
+    const { students, courses } = exportRows();
+    if (!students.length) return;
+    const sheets = [];
+    const add = (name, rows) => {
+      if (!rows.length) return;
+      const header = Object.keys(rows[0]);
+      sheets.push({ name, header, rows: rows.map(r => header.map(h => r[h])) });
+    };
+    add('Students', students);
+    add('Courses', courses);
+    exportSheets(sheets, FILE);
+  }
+
+  /* ================================= the panel ================================= */
+  return class AtRiskTool extends Tool {
+    constructor() {
+      super('atrisk', {});
+      U = this;
+      this.rosters     = new Map();   // course id -> { students, faculty }, shared by the Faculty picker and the scan
+      this.rosterFail  = new Map();
+      this.rosterJob   = null;
+      this.results     = new Map();   // course id -> scanned course
+      this.userCourses = new Map();   // student id -> Set of their current course ids
+      this.courseInfo  = new Map();   // records for courses outside the terms picked at the top
+      this.emails      = new Map();
+      this.emailTried  = new Set();
+      this.students    = [];
+      this.scope       = [];
+      this.open        = new Set();
+      this.noPhase2    = '';
+      this.pageRetries = 0;
+      this.seen        = new Map();   // term id -> Set of course ids fully scanned
+
+      makePicker('dept',   { btn:'.js-deptbtn',   label:'.js-deptlabel',   picks:'.js-deptpicks',
+        search:'Search departments…', empty:'No departments match.', options:deptOptions });
+      makePicker('course', { btn:'.js-coursebtn', label:'.js-courselabel', picks:'.js-coursepicks',
+        search:'Search courses…', empty:'No courses match.', options:courseOptions,
+        status: () => (this.rosterJob && P.fac.picked.size) ? 'Matching courses to faculty… ' + this.rosterJob.done + ' / ' + this.rosterJob.total : '' });
+      makePicker('fac',    { btn:'.js-facbtn',    label:'.js-faclabel',    picks:'.js-facpicks',
+        search:'Search faculty…', empty:'No faculty found in these courses.', options:facultyOptions,
+        status: () => this.rosterJob ? 'Reading faculty from the classlists… ' + this.rosterJob.done + ' / ' + this.rosterJob.total + ' courses' : '' });
+
+      this.q('.js-others').onchange = () => { if (this.ran && !this.running) { this.build(); this.paint(null); } };
+
+      document.addEventListener('click', e => {
+        if (openP && !openP.menu.contains(e.target) && !openP.btn.contains(e.target)) openPicker(openP, false);
+      });
+      document.addEventListener('keydown', e => {
+        if (!openP) return;
+        const p = openP, opts = [...p.list.querySelectorAll('.opt')];
+        if (e.key === 'Escape') { openPicker(p, false); p.btn.focus(); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); p.cursor = Math.min(p.cursor + 1, opts.length - 1); paintCursorP(p); if (opts[p.cursor]) opts[p.cursor].scrollIntoView({ block:'nearest' }); }
+        else if (e.key === 'ArrowUp')   { e.preventDefault(); p.cursor = Math.max(p.cursor - 1, 0); paintCursorP(p); if (opts[p.cursor]) opts[p.cursor].scrollIntoView({ block:'nearest' }); }
+        else if ((e.key === 'Enter' || (e.key === ' ' && document.activeElement !== p.input)) && p.cursor >= 0 && opts[p.cursor]) { e.preventDefault(); togglePick(p, opts[p.cursor].dataset.id); }
+      });
+      window.addEventListener('resize', () => { if (openP) placeMenu(openP); });
+      window.addEventListener('scroll', () => { if (openP) placeMenu(openP); }, true);
+
+      cascade();
+    }
+
+    othersOn() { const el = this.q('.js-others'); return !el || el.checked; }
+
+    onTermsChanged() { super.onTermsChanged(); cascade(); }
+
+    /* the course list was reloaded, so every pick and every read is stale */
+    onReset() {
+      this.rosters.clear(); this.rosterFail.clear(); this.rosterJob = null;
+      this.results.clear(); this.userCourses.clear(); this.courseInfo.clear();
+      this.emails.clear(); this.emailTried.clear();
+      this.students = []; this.scope = []; this.open.clear();
+      this.noPhase2 = ''; this.search = ''; this.filter = 'all';
+      this.seen.clear();
+      ['dept', 'course', 'fac'].forEach(k => { if (P[k]) { P[k].picked.clear(); P[k].picksEl.innerHTML = ''; } });
+      cascade();
+    }
+
+    /* why Run is greyed out once a term is picked but nothing else is */
+    extraGuard() {
+      if (!P.dept.picked.size && !P.fac.picked.size) return 'Pick a department or a faculty member in this panel first.';
+      return null;
+    }
+
+    /* Which courses have been fully scanned, per term. Kept on the panel rather
+       than in the per-term cache entry, because the run cycle hands a report a
+       brand new bucket for every term it rescans — that would throw away the
+       record and make widening the picks by one course re-read the whole term. */
+    newBucket() { return {}; }
+    seenIn(key) {
+      const k = String(key);
+      if (!this.seen.has(k)) this.seen.set(k, new Set());
+      return this.seen.get(k);
+    }
+    needsRescan(key) {
+      const seen = this.seenIn(key);
+      return targetCourses().some(c => c.termId === String(key) && !seen.has(c.id));
+    }
+    onRefetch(terms) {
+      const want = new Set(terms.map(t => String(t.id)));
+      want.forEach(k => this.seenIn(k).clear());
+      targetCourses().forEach(c => { if (want.has(c.termId)) this.results.delete(c.id); });
+      this.rosters.clear(); this.rosterFail.clear();
+      this.userCourses.clear(); this.courseInfo.clear();
+      this.emailTried.clear();
+    }
+
+    setPhase(msg, total) {
+      this.stats = { total, done:0 };
+      this.t0 = Date.now();
+      this.setMsg(msg);
+    }
+    liveRender() {
+      if (this.liveT) return;
+      this.liveT = setTimeout(() => { this.liveT = 0; if (this.running) { buildStudents(); renderCats(); renderList(); } }, 1500);
+    }
+
+    async scan(work, buckets) {
+      this.runT0 = this.t0;   // each pass rebases this.t0 for its own ETA
+      if (P.fac.picked.size) { this.setMsg('Matching courses to faculty…'); await ensureRosters(facultyScope()); }
+
+      const targets = targetCourses();
+      const byId = new Map(targets.map(c => [c.id, c]));
+      this.scope = targets.map(c => c.id);
+      this.noPhase2 = '';
+      this.pageRetries = 0;
+
+      /* ---- pass 1: every student in every picked course ---- */
+      const todo = [];
+      for (const w of work) {
+        const rec = byId.get(String(w.courseId));
+        if (!rec) continue;
+        const seen = this.seenIn(w.key);
+        const prev = this.results.get(rec.id);
+        if (seen.has(rec.id) && prev && prev.users === 'all') continue;
+        todo.push({ rec, seen });
+      }
+      this.stats.total = todo.length;
+      this.tick(true);
+
+      // list what is there before reading, so rows fill in as they land
+      const host = this.resEl;
+      host.hidden = false;
+      host.innerHTML = '';
+      const wrap = document.createElement('div');
+      host.appendChild(wrap);
+      buildStudents();
+      renderShell(wrap);
+
+      if (todo.length) {
+        this.setMsg('Reading students in ' + plural(todo.length, 'course') + '…');
+        await pool(todo, async t => {
+          try { this.results.set(t.rec.id, await scanCourse(t.rec, null)); }
+          catch (e) { this.results.set(t.rec.id, { c:t.rec, users:'all', students:new Map(), faculty:[], error:e.message }); }
+          t.seen.add(t.rec.id);
+          this.bump(); this.liveRender();
+        }, this.ctl, CONFIG.maxConcurrency * 2);
+      }
+
+      /* ---- pass 2: the same students' other current courses ---- */
+      if (!this.ctl.cancelled && this.othersOn()) await this.phase2(targets);
+
+      /* ---- pass 3: the Brightspace pages, only where a listed student is ---- */
+      if (!this.ctl.cancelled) {
+        buildStudents();
+        const want = new Set(this.students.filter(st => C.onlyGradeFlagged ? listed(st) : true).map(st => st.id));
+        const need = [...this.results.values()].filter(r => !r.pagesDone && r.students && [...r.students.keys()].some(id => want.has(id)));
+        if (need.length) {
+          this.setPhase('Reading attendance' + (need.some(r => r.laPage) ? ' and classlist' : '') + ' pages…', need.length);
+          await pool(need, async r => { await readPages(r); this.bump(); this.liveRender(); }, this.ctl, C.maxFrames * 2);
+        }
+      }
+    }
+
+    async phase2(scope) {
+      const ids = new Set();
+      scope.forEach(c => { const r = this.results.get(c.id); if (r) r.students.forEach((s, id) => ids.add(id)); });
+      const needUsers = [...ids].filter(id => !this.userCourses.has(id));
+      if (needUsers.length) {
+        this.setPhase('Finding each student\'s other current courses that you have access to…', needUsers.length);
+        let denied = 0;
+        await pool(needUsers, async uid => {
+          if (denied > 3) { this.bump(); return; }
+          try {
+            const list = await getList('/d2l/api/lp/' + LP() + '/enrollments/users/' + uid + '/orgUnits/?orgUnitTypeId=' + CONFIG.courseOfferingTypeId);
+            this.userCourses.set(uid, new Set(list.filter(x => !x.Role || ROLE_STU.has(lc(x.Role.Name))).map(x => String((x.OrgUnit || {}).Id))));
+          } catch (e) { if (e.status === 403 || e.status === 401) denied++; dbg('user enrollments failed', uid, e.message); }
+          this.bump();
+        }, this.ctl, CONFIG.maxConcurrency);
+        if (denied > 3) { this.noPhase2 = 'Your role can\'t look up which other courses these students are in, so only the courses in the filter are shown.'; return; }
+      }
+      if (this.ctl.cancelled) return;
+
+      /* Which courses, and which of these students each one needs. */
+      const want = new Map();
+      const inScope = new Set(this.scope);
+      ids.forEach(uid => (this.userCourses.get(uid) || new Set()).forEach(cid => {
+        if (inScope.has(cid)) return;
+        if (!want.has(cid)) want.set(cid, new Set());
+        want.get(cid).add(uid);
+      }));
+      const known = id => (mine().find(c => c.id === id)) || this.courseInfo.get(id) || null;
+      const unknown = [...want.keys()].filter(id => !known(id));
+      if (unknown.length) {
+        this.setPhase('Reading course details…', unknown.length);
+        await pool(unknown, async id => {
+          try {
+            const co = await getJSON('/d2l/api/lp/' + LP() + '/courses/' + id, { ok404:null });
+            if (co) this.courseInfo.set(id, Object.assign(recFromCo(co), { active: co.IsActive !== false }));
+          } catch (e) { dbg('course read failed', id, e.message); }
+          this.bump();
+        }, this.ctl, CONFIG.maxConcurrency);
+      }
+      const jobs = [];
+      want.forEach((uids, id) => {
+        const c = known(id);
+        if (!c || c.active === false || !isCurrent(c) || excludedTerm(c)) return;   // Training / Master courses don't count
+        const prev = this.results.get(id);
+        if (prev && (prev.users === 'all' || [...uids].every(u => prev.users.has(u)))) return;
+        const all = new Set(uids);
+        if (prev && prev.users !== 'all') prev.users.forEach(u => all.add(u));
+        jobs.push({ c, users: all });
+      });
+      if (!jobs.length || this.ctl.cancelled) return;
+      this.setPhase('Reading their other courses…', jobs.length);
+      await pool(jobs, async j => {
+        try { this.results.set(j.c.id, await scanCourse(j.c, j.users)); }
+        catch (e) { dbg('course scan failed', j.c.id, e.message); }
+        this.bump(); this.liveRender();
+      }, this.ctl, CONFIG.maxConcurrency);
+    }
+
+    build() { buildStudents(); this.rows = this.students.filter(listed); }
+
+    renderResults(host) { renderShell(host); }
+
+    /* The run line counts courses, not the last pass — the three passes each
+       set their own total, so the base class would report whichever ran last. */
+    finish(msg, err) {
+      const picked = this.scope.length, read = this.results.size;
+      const secs = Math.max(1, Math.round((Date.now() - (this.runT0 || this.t0)) / 1000));
+      const calls = net.calls - this.calls0;
+      super.finish(msg, err);
+      if (!this.ctl.cancelled && picked) {
+        this.lastRun = plural(picked, 'course') + ' picked · ' + fmt(read) + ' read · ' +
+          fmt(calls) + ' requests · ' + fmtSecs(secs) +
+          (this.pageRetries ? ' · ' + plural(this.pageRetries, 'page') + ' re-read' : '');
+        this.hintEl.textContent = this.lastRun;
+      }
+      this.fillEmails();
+    }
+
+    /* Email isn't always on the classlist or the enrollments (privacy settings),
+       so look up the profile email for each listed student still missing one —
+       once per student. */
+    async fillEmails() {
+      const need = this.students.filter(st => listed(st) && !st.email && !this.emailTried.has(st.id));
+      if (!need.length) return;
+      need.forEach(st => this.emailTried.add(st.id));
+      let found = 0;
+      await pool(need, async st => {
+        try {
+          const u = await getJSON('/d2l/api/lp/' + LP() + '/users/' + st.id, { ok404:null });
+          const e = u && (u.ExternalEmail || u.Email || '');
+          if (e) { this.emails.set(st.id, String(e).trim()); found++; }
+        } catch (e) { dbg('user email lookup failed', st.id, e.message); }
+      }, this.ctl, CONFIG.maxConcurrency);
+      if (found && !this.running) { this.build(); this.paint(null); }
+    }
+
+    reuseMessage() { return 'Re-listed from memory — nothing was read again.'; }
+    emptyMessage() {
+      if (!this.scope.length) return 'No course in the selected terms matches the department, course and faculty picked above.';
+      return C.onlyGradeFlagged
+        ? 'No student in those courses is below the grade cutoff.'
+        : 'No student in those courses has a flag.';
+    }
+    badgeText()  { return plural(this.rows.length, 'student') + ' at risk'; }
+    badgeClass() { return 'done'; }
+  };
+})();
+
 /* ------------------------------ help popovers ------------------------------ */
 function hideHelp() { $('helpPop').removeAttribute('data-open'); }
 /* Any element carrying data-help gets the popover — the "?" markers and the
@@ -8267,10 +10254,14 @@ const DEMO = (() => {
     }
     const stu = (nm, dt) => '<tr><td><input type="checkbox"></td><td><img src="#" alt=""></td><td><a href="#">' + nm + '</a></td><td>Student</td><td>' + dt + '</td></tr>';
     const selfRow = '<tr><td><input type="checkbox"></td><td><img src="#" alt=""></td><td><a href="#">Admin, Demo</a></td><td>Faculty</td><td>' + fmtDemo(new Date()) + '</td></tr>';
+    const studs = studentsFor(ou).map(p => {
+      const la = lastAccessOf(ou, p);
+      return stu(p.name, la ? fmtDemo(new Date(la)) : '');
+    }).join('');
     return '<!doctype html><html><body>' +
       '<table><thead><tr><th>Section</th></tr></thead><tbody><tr><td>ignore me</td></tr></tbody></table>' +
       '<table class="d2l-grid" id="z_f"><thead><tr><th></th><th>Image</th><th>Name</th><th>Role</th><th>Last Accessed</th></tr></thead>' +
-      '<tbody>' + (noFac ? '' : fac) + selfRow + stu('Doe, Jane', 'Jul 1, 2026 8:00 AM') + stu('Roe, Sam', 'Jul 3, 2026 2:14 PM') + '</tbody></table></body></html>';
+      '<tbody>' + (noFac ? '' : fac) + selfRow + studs + '</tbody></table></body></html>';
   };
 
   const registersFor = ou => {
@@ -8285,13 +10276,26 @@ const DEMO = (() => {
         '<td>' + (n % 3 === 0 ? '75' : '-') + '</td><td>' + r.sessions + '</td></tr>').join('') +
       '</tbody></table></body></html>';
   };
+  /* One row per student on the roster, with the name as a link carrying the
+     user id — which is how a real register grid identifies a learner. */
   const attendanceDataFor = ou => {
     const n = Number(ou) || 0;
     const marked = (n % 5 !== 0);
-    return '<!doctype html><html><body><table><tbody>' +
-      '<tr><td>Doe, Jane</td><td>' + (marked ? 'P' : '-') + '</td><td>' + (marked ? 'A' : '-') + '</td></tr>' +
-      '<tr><td>Roe, Sam</td><td>' + (marked ? 'P' : '-') + '</td><td>-</td></tr>' +
-      '</tbody></table></body></html>';
+    const sess = 8 + (n % 5);
+    const rows = studentsFor(ou).map(p => {
+      const absent = p.persona === 2 || p.persona === 4;
+      const marks = Array.from({ length:sess }, (_, k) => {
+        if (!marked) return '-';
+        const r = h(ou, Number(p.id) + k * 7) % 100;
+        return absent ? (r < 58 ? 'P' : r < 70 ? 'T' : 'A') : (r < 90 ? 'P' : r < 96 ? 'T' : 'A');
+      });
+      return '<tr><td><a href="/d2l/lms/attendance/attendance/user_data.d2l?ou=' + n + '&userId=' + p.id + '">' + p.name + '</a></td>' +
+        marks.map(mk => '<td>' + mk + '</td>').join('') + '</tr>';
+    }).join('');
+    return '<!doctype html><html><body><table><tr><td>Search For</td></tr></table>' +
+      '<table class="d2l-grid"><thead><tr><th>Learner</th>' +
+      Array.from({ length:sess }, (_, k) => '<th>Session ' + (k + 1) + '</th>').join('') +
+      '</tr></thead><tbody>' + rows + '</tbody></table></body></html>';
   };
 
   /* ---- instructor tool usage: four tools per course, deterministic per OU ---- */
@@ -8305,11 +10309,44 @@ const DEMO = (() => {
     const k = (n % 3 === 0) ? 2 : 1;
     return Array.from({ length:k }, (_, i) => ({ id:String(700000 + ((n + i) % FAC.length)), name:FAC[(n + i) % FAC.length] }));
   };
+
+  /* One pool of students with stable ids, so the same person turns up in
+     several courses — which is what the at-risk radar's second pass is for.
+     persona: 0 failing · 1 missing work · 2 absent · 3 never opens it ·
+     4 all of the above · 5-8 doing fine. */
+  const FIRST = ['Jane','Sam','Wei','Noel','Amara','Tom','Priya','Dee','Caleb','Ruby','Miles','Ivy','Owen','Nora','Levi','Hazel'];
+  const SURN  = ['Doe','Roe','Lin','Baptiste','Kerr','Vogel','Ash','Nolan','Clements','Steele','Gause','Timmons','Randle','Rivera','Pope','Moss'];
+  const POOL = Array.from({ length:48 }, (_, i) => {
+    const f = FIRST[(i * 7) % FIRST.length], l = SURN[(i * 5 + ((i / 16) | 0)) % SURN.length];
+    return { id:String(510000 + i), first:f, last:l, name:l + ', ' + f,
+             user:(f[0] + l + i).toLowerCase(), orgId:String(90012000 + i * 37), persona: i % 9 };
+  });
   const studentsFor = ou => {
     const n = Number(ou) || 0;
-    const k = 5 + (n % 4);
-    return Array.from({ length:k }, (_, i) => ({ id:String(n * 100 + i), name:STU[i % STU.length] }));
+    const k = 6 + (n % 4);
+    const out = [], seen = new Set();
+    for (let i = 0; out.length < k && i < POOL.length * 2; i++) {
+      const s = POOL[(h(ou, 900 + i) + i * 5) % POOL.length];
+      if (seen.has(s.id)) continue;
+      seen.add(s.id); out.push(s);
+    }
+    return out;
   };
+  /* every demo course this student is on the roster of */
+  let enrolIdx = null;
+  const coursesOfStudent = uid => {
+    if (!enrolIdx) {
+      enrolIdx = new Map();
+      for (const t of terms) for (const c of (courses[t.id] || [])) {
+        for (const s of studentsFor(c.Identifier)) {
+          if (!enrolIdx.has(s.id)) enrolIdx.set(s.id, []);
+          enrolIdx.get(s.id).push(c.Identifier);
+        }
+      }
+    }
+    return enrolIdx.get(String(uid)) || [];
+  };
+  const studentById = uid => POOL.find(s => s.id === String(uid)) || null;
   const itemCount = (ou, salt, max) => h(ou, salt) % (max + 1);
 
   const foldersFor = ou => {
@@ -8366,9 +10403,47 @@ const DEMO = (() => {
       UserId:s.id, Completed: ago(19 - i * 7 - (k % 2)), IsGraded: true
     }));
   };
-  const classlistApiFor = ou => facultyFor(ou).concat(studentsFor(ou)).map(p => ({
-    Identifier:p.id, Username: p.name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 8)
-  }));
+  /* Some courses carry no LastAccessed on the API (privacy settings), which is
+     what sends the at-risk radar to the classlist page instead. */
+  const classlistApiFor = ou => {
+    const n = Number(ou) || 0;
+    const noLA = n % 4 === 1;
+    return facultyFor(ou).map(f => ({ Identifier:f.id, Username:f.name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 8),
+                                      FirstName:f.name.split(', ')[1] || '', LastName:f.name.split(',')[0], DisplayName:f.name }))
+      .concat(studentsFor(ou).map((p, i) => {
+        const o = { Identifier:p.id, Username:p.user, FirstName:p.first, LastName:p.last, DisplayName:p.name, OrgDefinedId:p.orgId };
+        if (Number(p.id) % 2) o.Email = (p.first + '.' + p.last + p.id.slice(-2)).toLowerCase() + '@stu.example.edu';
+        if (!noLA) o.LastAccessed = lastAccessOf(ou, p);
+        return o;
+      }));
+  };
+  const lastAccessOf = (ou, p) => {
+    if (p.persona === 3 || p.persona === 4) return (h(ou, Number(p.id)) % 3 === 0) ? null : ago(9 + (h(ou, Number(p.id)) % 12));
+    return ago((h(ou, Number(p.id)) % 4));
+  };
+  const userProfileFor = uid => {
+    const s = studentById(uid);
+    return s ? { UserId:Number(s.id), FirstName:s.first, LastName:s.last, UserName:s.user, OrgDefinedId:s.orgId,
+                 ExternalEmail:(s.first + '.' + s.last + s.id.slice(-2)).toLowerCase() + '@stu.example.edu' } : null;
+  };
+  const userOrgUnitsFor = uid => ({ PagingInfo:{ HasMoreItems:false },
+    Items: coursesOfStudent(uid).map(id => ({ OrgUnit:{ Id:Number(id), Type:{ Id:3 } }, Role:{ Id:110, Name:'Student' } })) });
+  /* per-student grade values, by persona, over this course's grade items */
+  const gradeValuesForUser = (ou, uid) => {
+    const p = studentById(uid);
+    const items = gradeItemsFor(ou);
+    if (!p || !items.length) return { Objects:[] };
+    const hard = p.persona === 0 || p.persona === 4;
+    const missy = p.persona === 1 || p.persona === 4;
+    const base = hard ? 48 + (h(ou, Number(p.id)) % 14) : 76 + (h(ou, Number(p.id) + 1) % 20);
+    return { Objects: items.map((g, i) => {
+      const r = h(ou, Number(p.id) + i * 13) % 100;
+      if (r < 8) return { GradeObjectIdentifier:String(g.Id), PointsNumerator:null, IsExempt:true };
+      const zero = missy && r < 48;
+      return { GradeObjectIdentifier:String(g.Id), PointsDenominator:g.MaxPoints,
+               PointsNumerator: zero ? 0 : Math.max(0, Math.min(g.MaxPoints, Math.round(g.MaxPoints * (base + (r % 17) - 8) / 100))) };
+    }) };
+  };
   const gradeItemsFor = ou => {
     const items = [];
     foldersFor(ou).forEach((f, i) => items.push({ Id: 9000 + i, Name:f.Name, GradeType:'Numeric', MaxPoints:100, IsHidden:false, AssociatedTool:{ ToolItemId: f.Id } }));
@@ -8390,7 +10465,8 @@ const DEMO = (() => {
 
   return { terms, courses, tocFor, classlistFor, registersFor, attendanceDataFor,
            facultyFor, studentsFor, foldersFor, submissionsFor, forumsFor, topicsFor, postsFor,
-           quizzesFor, attemptsFor, classlistApiFor, gradeItemsFor, gradeValuesFor };
+           quizzesFor, attemptsFor, classlistApiFor, gradeItemsFor, gradeValuesFor,
+           userProfileFor, userOrgUnitsFor, gradeValuesForUser, coursesOfStudent };
 })();
 
 async function demoJSON(path) {
@@ -8427,12 +10503,10 @@ async function demoJSON(path) {
   m = path.match(/\/(\d+)\/grades\/categories/);
   if (m) return { Objects:[] };
   m = path.match(/\/(\d+)\/grades\/values\/(\d+)/);
-  if (m) {
-    const u = Number(m[2]);
-    return { Objects:[{ GradeObjectIdentifier:'1', PointsNumerator:(u % 100) / 100 * 100 }] };
-  }
+  if (m) return DEMO.gradeValuesForUser(m[1], m[2]);
   m = path.match(/\/(\d+)\/grades\/?\?/);
-  if (m) return { Objects:[{ Id:1, GradeType:'Numeric', MaxPoints:100, Name:'Total' }] };
+  /* the same items the at-risk radar reads, so both reports see one gradebook */
+  if (m) return { Objects: DEMO.gradeItemsFor(m[1]) };
 
   /* ---- instructor tool usage ---- */
   m = path.match(/\/(\d+)\/dropbox\/folders\/(\d+)\/submissions/);
@@ -8455,6 +10529,12 @@ async function demoJSON(path) {
   if (m) return DEMO.gradeValuesFor(m[1], m[2]);
   m = path.match(/\/(\d+)\/grades\/?$/);
   if (m) return DEMO.gradeItemsFor(m[1]);
+
+  /* ---- students at risk radar ---- */
+  m = path.match(/enrollments\/users\/(\d+)\/orgUnits/);
+  if (m) return DEMO.userOrgUnitsFor(m[1]);
+  m = path.match(/\/lp\/[^/]+\/users\/(\d+)$/);
+  if (m) return DEMO.userProfileFor(m[1]);
 
   m = path.match(/\/courses\/(\d+)/);
   if (m) {
@@ -8480,6 +10560,7 @@ async function demoHTML(path) {
 /* ================================= BOOT ================================= */
 async function boot() {
   new GradesTool();
+  new AtRiskTool();
   new ContentTool();
   new TemplateTool();
   new AttendanceTool();

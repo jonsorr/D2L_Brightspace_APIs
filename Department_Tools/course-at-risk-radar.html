@@ -1,0 +1,2766 @@
+<!DOCTYPE html>
+<!--
+  ==========================================================================
+  Students At-Risk Radar
+  Finds students who need help now: current grade, missing work, attendance, and last access across every current course they take.
+
+  Created by Jonathan Sorrenti
+  Part of D2L Brightspace APIs: https://github.com/jonsorr/D2L_Brightspace_APIs
+  Licensed under the MIT License. Free to use, modify, and share.
+  If this tool saves you time, please consider sponsoring:
+  https://github.com/sponsors/jonsorr
+
+  D2L and Brightspace are trademarks of D2L Corporation. This is an
+  independent community project, not affiliated with or endorsed by D2L.
+  ==========================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Jonathan Sorrenti">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>At-Risk Student Radar</title>
+<style>
+  :root{
+    --ink:#10151c;
+    --muted:#5b6673;
+    --faint:#8a94a1;
+    --line:#e2e6ec;
+    --line-soft:#eef1f5;
+    --bg:#ffffff;
+    --surface:#f7f8fa;
+    --accent:#1d4d7f;
+    --accent-soft:#e8eff6;
+    --ok:#146c43;
+    --warn:#8a5200; --warn-bg:#fdf1de; --warn-line:#f0d3a0;
+    --none:#5b6673; --none-bg:#f0f2f5; --none-line:#dce0e6;
+    --bad:#a52a1f; --bad-bg:#fcebe9; --bad-line:#f2c2bc;
+    /* four-step turnaround scale: green -> yellow -> orange -> red */
+    --green:#146c43;  --green-bg:#e7f4ec;  --green-line:#b9dfc9;
+    --yellow:#7a6300; --yellow-bg:#fbf3cf; --yellow-line:#e9d98a;
+    --orange:#a2500a; --orange-bg:#fce7d5; --orange-line:#f3caa1;
+    --red:#a52a1f;    --red-bg:#fcebe9;    --red-line:#f2c2bc;
+    --radius:8px;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    /* one column template for every course row, so the columns read straight down */
+    --ccols:34px minmax(230px,1fr) 190px 92px 104px 92px 96px 118px;
+    /* one column template for every tool row */
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--sans);color:var(--ink);background:var(--surface);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1320px;margin:0 auto;padding:20px 16px 56px}
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .head h1{margin:0;font-size:19px;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:9px}
+  .head h1 .mark{width:22px;height:22px;border-radius:5px;background:var(--accent);display:inline-flex;align-items:center;justify-content:center;color:#fff;flex:0 0 auto}
+  .head .sub{margin:4px 0 0 31px;color:var(--muted);font-size:12.5px;max-width:70ch}
+  .head .meta{text-align:right;font-size:11.5px;color:var(--faint);line-height:1.6}
+  .head .meta b{color:var(--ink);font-weight:600}
+  .head .meta code{font-family:var(--mono);font-size:11px}
+  .card{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:14px}
+  .card-h{padding:11px 14px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .card-h h2{margin:0;font-size:12px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .card-b{padding:14px}
+  .banner{border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;font-size:13px;border:1px solid}
+  .banner b{display:block;margin-bottom:2px}
+  .banner.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+  .banner.bad{background:var(--bad-bg);border-color:var(--bad-line);color:var(--bad)}
+  .banner.info{background:var(--accent-soft);border-color:#c7d8e8;color:var(--accent)}
+  .field{margin-bottom:16px}
+  .field:last-child{margin-bottom:0}
+  .lab{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--ink)}
+  .lab .step{width:18px;height:18px;border-radius:50%;background:var(--accent);color:#fff;font-size:10.5px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+  .hint{font-size:11.5px;color:var(--faint);margin-top:5px}
+  .row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .col{flex:1 1 220px;min-width:210px}
+  .menu-status{padding:7px 10px;font-size:11.5px;color:var(--muted);border-bottom:1px solid var(--line-soft);background:var(--surface)}
+  .picker{position:relative}
+  .picker-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:inherit;font-size:13px;text-align:left;cursor:pointer;color:var(--ink)}
+  .picker-btn:hover:not(:disabled){border-color:#c3ccd6}
+  .picker-btn:disabled{background:var(--surface);color:var(--faint);cursor:not-allowed}
+  .picker-btn .chev{color:var(--faint);flex:0 0 auto}
+  .picker-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .menu{position:fixed;z-index:9999;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px rgba(16,21,28,.16);display:none;flex-direction:column;overflow:hidden}
+  .menu[data-open="1"]{display:flex}
+  .menu-top{padding:8px;border-bottom:1px solid var(--line-soft);display:flex;gap:6px;align-items:center}
+  .menu-top input{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:5px;font:inherit;font-size:12.5px}
+  .menu-top button{appearance:none;border:1px solid var(--line);background:var(--bg);border-radius:5px;font:inherit;font-size:11.5px;padding:6px 8px;cursor:pointer;color:var(--muted);white-space:nowrap}
+  .menu-top button:hover{background:var(--surface)}
+  .menu-list{overflow-y:auto;max-height:300px;padding:4px}
+  .menu-foot{padding:8px;border-top:1px solid var(--line-soft);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .menu-foot span{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .menu-foot button{appearance:none;border:0;background:var(--accent);color:#fff;border-radius:5px;font:inherit;font-size:12px;font-weight:600;padding:6px 13px;cursor:pointer}
+  .menu-foot button:hover{background:#17416c}
+  .opt{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:5px;cursor:pointer;font-size:13px;user-select:none}
+  .opt:hover,.opt.cursor{background:var(--surface)}
+  .opt .box{width:15px;height:15px;border:1.5px solid #c3ccd6;border-radius:4px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+  .opt[aria-selected="true"] .box{background:var(--accent);border-color:var(--accent)}
+  .opt[aria-selected="true"] .box::after{content:"";width:8px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+  .opt .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .opt .nm small{display:block;font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+  .opt .id{font-family:var(--mono);font-size:10.5px;color:var(--faint);white-space:nowrap}
+  .menu-empty{padding:14px;text-align:center;color:var(--faint);font-size:12.5px}
+  .picks{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .pick{display:inline-flex;align-items:center;gap:5px;background:var(--accent-soft);color:var(--accent);border:1px solid #c7d8e8;border-radius:20px;padding:2px 6px 2px 9px;font-size:11.5px;font-weight:500;max-width:100%}
+  .pick > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pick button{appearance:none;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;line-height:1;padding:2px;opacity:.65;border-radius:50%}
+  .pick button:hover{opacity:1;background:rgba(29,77,127,.12)}
+  .pick.more{background:var(--surface);color:var(--muted);border-color:var(--line);padding-right:9px}
+  select.sel{padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px;background:var(--bg)}
+  .btn{appearance:none;font:inherit;font-size:13px;font-weight:600;border-radius:6px;cursor:pointer;padding:9px 16px;display:inline-flex;align-items:center;gap:7px;border:1px solid transparent}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover:not(:disabled){background:#17416c}
+  .btn-primary:disabled{background:#a9b6c4;cursor:not-allowed}
+  .btn-ghost{background:var(--bg);border-color:var(--line);color:var(--ink)}
+  .btn-ghost:hover:not(:disabled){background:var(--surface)}
+  .btn-ghost:disabled{opacity:.5;cursor:not-allowed}
+  .btn-sm{padding:6px 11px;font-size:12px}
+  .actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding-top:2px}
+  .bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .18s linear}
+  .bar.indet i{width:30% !important;animation:indet 1.1s ease-in-out infinite}
+  @keyframes indet{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+  .bar.credit i{background:var(--ok);transition:width .3s ease}
+  .bar.credit.low i{background:#c08a00}
+  .bar.credit.crit i{background:var(--bad)}
+  .prog-line{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;margin-bottom:6px;color:var(--muted)}
+  .prog-line b{color:var(--ink);font-weight:600}
+  .prog-sub{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--faint);margin-top:6px;font-variant-numeric:tabular-nums}
+  .credit-line{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin:12px 0 5px}
+  .tile{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 14px;display:flex;flex-direction:column;gap:2px}
+  .tile .n{font-size:22px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;display:flex;align-items:center;gap:8px}
+  .tile .n svg{width:16px;height:16px;color:var(--accent)}
+  .tile .k{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+  .search{padding:6px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px;width:240px}
+  /* ---------- course accordion ---------- */
+  .clist-wrap{overflow-x:auto}
+  .clist{min-width:1020px}
+  .grid{display:grid;grid-template-columns:var(--ccols);align-items:center}
+  .chead{padding:0 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg);position:sticky;top:0;z-index:2}
+  .chead > div{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:650;padding:9px 8px;white-space:nowrap}
+  .chead .r,.crow .r{text-align:right;justify-content:flex-end}
+  .course{border-bottom:1px solid var(--line-soft);background:var(--bg)}
+  .course:last-child{border-bottom:0}
+  .crow{padding:0 14px;min-height:56px;cursor:pointer;transition:background .12s}
+  .crow > div{padding:9px 8px;min-width:0}
+  .crow:hover{background:var(--surface)}
+  .course.open > .crow{background:var(--accent-soft)}
+  .crow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .caret{width:22px;height:22px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);transition:transform .15s}
+  .course.open > .crow .caret{transform:rotate(90deg);color:var(--accent)}
+  .never{color:var(--faint);font-style:italic}
+  .cnum{font-variant-numeric:tabular-nums;font-size:15px;font-weight:600}
+  .cnum.zero{color:var(--faint);font-weight:400}
+  .err{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--bad-bg);color:var(--bad);border:1px solid var(--bad-line);font-weight:700;font-size:12px;align-items:center;justify-content:center;cursor:help}
+  @keyframes shim{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .faint{color:var(--faint);font-size:11.5px}
+  .badge{display:inline-block;min-width:34px;text-align:center;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;border:1px solid;white-space:nowrap}
+  .badge.green{background:var(--green-bg);border-color:var(--green-line);color:var(--green)}
+  .badge.yellow{background:var(--yellow-bg);border-color:var(--yellow-line);color:var(--yellow)}
+  .badge.orange{background:var(--orange-bg);border-color:var(--orange-line);color:var(--orange)}
+  .badge.red{background:var(--red-bg);border-color:var(--red-line);color:var(--red)}
+  .badge.none{background:var(--none-bg);border-color:var(--none-line);color:var(--none);font-weight:500}
+  .stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  /* ---------- tool rows (level 2) ---------- */
+  .tools{background:var(--bg);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .thead{padding:0 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+  .thead > div{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:650;padding:8px 8px;white-space:nowrap}
+  .thead .r{text-align:right;justify-content:flex-end;display:flex}
+  .tool{border-bottom:1px solid var(--line-soft)}
+  .tool:last-child{border-bottom:0}
+  .tbody{padding:12px 14px 16px;border-top:1px solid var(--line-soft);background:#fbfcfd}
+  .src{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
+  .src svg{width:13px;height:13px}
+  .tip{position:fixed;z-index:10000;pointer-events:none;background:#10151c;color:#fff;font-size:12px;line-height:1.45;padding:8px 10px;border-radius:6px;box-shadow:0 8px 22px rgba(16,21,28,.25);max-width:380px;display:none}
+  .has-tip{cursor:help;text-decoration:underline dotted #8a94a1;text-underline-offset:3px}
+  .has-tip:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+  .tip b{font-weight:650}
+  .tip .d{color:#b8c2cf}
+  .empty{padding:40px 20px;text-align:center;color:var(--faint);font-size:13px}
+  .foot{display:flex;justify-content:space-between;gap:12px;font-size:11px;color:var(--faint);padding:4px 2px}
+  [hidden]{display:none !important}
+  @media (max-width:720px){ .head .meta{text-align:left} }
+  @media (prefers-reduced-motion:reduce){ *{transition:none !important;animation:none !important} }
+  /* ---------- At-risk radar additions ---------- */
+  :root{ --ccols:34px minmax(240px,1fr) 78px 112px 124px 118px 118px; }
+  .clist{min-width:1000px}
+  .chk{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);cursor:pointer;user-select:none;padding:8px 0}
+  .chk input{width:15px;height:15px;accent-color:var(--accent);margin:0}
+  /* clickable summary tiles — the tiles ARE the filter */
+  .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 10px}
+  .cat{appearance:none;font:inherit;text-align:left;cursor:pointer;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 14px;display:flex;flex-direction:column;gap:2px;transition:box-shadow .12s,border-color .12s,background .12s}
+  .cat:hover{border-color:#c3ccd6}
+  .cat:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .cat .n{font-size:22px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+  .cat .k{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:6px}
+  .cat .w{font-size:10px;color:var(--faint);letter-spacing:.03em}
+  .cat[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent) inset;border-color:var(--accent);background:var(--accent-soft)}
+  .cat.red .n{color:var(--red)}
+  .cat.orange .n{color:var(--orange)}
+  .cat.red[aria-pressed="true"]{box-shadow:0 0 0 2px var(--red) inset;border-color:var(--red);background:var(--red-bg)}
+  .cat.orange[aria-pressed="true"]{box-shadow:0 0 0 2px var(--orange) inset;border-color:var(--orange);background:var(--orange-bg)}
+  .sumline{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+  /* student rows */
+  .stu{border-bottom:1px solid var(--line-soft);background:var(--bg)}
+  .stu:last-child{border-bottom:0}
+  .stu.open > .crow{background:var(--accent-soft)}
+  .stu.open > .crow .caret{transform:rotate(90deg);color:var(--accent)}
+  .sname{font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sname a{color:var(--ink);text-decoration:none}
+  .sname a:hover{color:var(--accent);text-decoration:underline}
+  .sname a svg{width:12px;height:12px;vertical-align:-1px;margin-left:5px;color:var(--faint)}
+  .smeta a.mail{color:var(--accent);text-decoration:none}
+  .smeta a.mail:hover{text-decoration:underline}
+  .smeta{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .multi{font-size:10.5px;color:var(--faint);margin-top:2px;text-align:right;white-space:nowrap}
+  .cellv{display:flex;flex-direction:column;align-items:flex-end}
+  .ok{color:var(--faint);font-size:12px}
+  .score{display:inline-block;min-width:34px;text-align:center;padding:2px 8px;border-radius:6px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--ink);color:#fff}
+  .score.lo{background:#5b6673}
+  /* per-student course table */
+  .sbody{padding:12px 14px 16px 56px;background:var(--surface);border-top:1px solid var(--line-soft)}
+  .ctbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+  table.ctbl{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed;min-width:900px}
+  table.ctbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:650;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+  table.ctbl td{padding:8px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+  table.ctbl tr:last-child td{border-bottom:0}
+  table.ctbl tbody tr:hover{background:var(--surface)}
+  table.ctbl tr.flagrow td:first-child{box-shadow:3px 0 0 var(--red) inset}
+  .cn a{color:var(--ink);font-weight:600;text-decoration:none}
+  .cn a:hover{color:var(--accent);text-decoration:underline}
+  .cn small{display:block;font-family:var(--mono);font-size:10.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tag{display:inline-block;font-family:var(--sans);font-size:10px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);background:var(--none-bg);border:1px solid var(--none-line);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px}
+  a.badge{text-decoration:none}
+  a.badge:hover{filter:brightness(.95);text-decoration:underline}
+  a.badge:focus-visible,a.chip:focus-visible,.cn a:focus-visible,.sname a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .chips{display:flex;flex-wrap:wrap;gap:4px}
+  a.chip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:20px;font-size:11.5px;font-weight:600;border:1px solid var(--none-line);background:var(--none-bg);color:var(--none);text-decoration:none;white-space:nowrap}
+  a.chip:hover{text-decoration:underline}
+  a.chip.red{background:var(--red-bg);border-color:var(--red-line);color:var(--red)}
+  a.chip svg{width:11px;height:11px}
+  .sub2{display:block;font-size:10.5px;color:var(--faint);margin-top:2px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <div>
+      <h1>
+        <span class="mark" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><line x1="12" y1="12" x2="19" y2="5"/></svg>
+        </span>
+        At-risk student radar
+      </h1>
+      <p class="sub">Students who need help now — current grade, missing work, attendance and course activity, across every course they're taking this term that you have access to.</p>
+    </div>
+    <div class="meta">
+      <div id="whoami">Checking your session…</div>
+      <div id="versions"></div>
+    </div>
+  </div>
+
+  <div class="banner info" id="scopeNote">
+    <b>What this report covers</b>
+    Students in the courses you pick, flagged across all of their current courses that you have access to.
+  </div>
+
+  <div id="banners"></div>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>What to scan</h2>
+      <span class="hint" id="mineCount" style="margin:0">Reading your courses…</span>
+    </div>
+    <div class="card-b">
+      <div class="row">
+        <div class="col">
+          <div class="field">
+            <label class="lab" for="termBtn"><span class="step">1</span>Term</label>
+            <div class="picker">
+              <button type="button" class="picker-btn" id="termBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="termBtnLabel">Loading terms…</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <div class="picks" id="termPicks"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="field">
+            <label class="lab" for="deptBtn"><span class="step">2</span>Department</label>
+            <div class="picker">
+              <button type="button" class="picker-btn" id="deptBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="deptBtnLabel">Pick a term first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <div class="picks" id="deptPicks"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="field">
+            <label class="lab" for="courseBtn"><span class="step">3</span>Courses <span class="faint" style="font-weight:400">(optional)</span></label>
+            <div class="picker">
+              <button type="button" class="picker-btn" id="courseBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="courseBtnLabel">Pick a department first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <div class="picks" id="coursePicks"></div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="field">
+            <label class="lab" for="facBtn"><span class="step">4</span>Faculty <span class="faint" style="font-weight:400">(optional)</span></label>
+            <div class="picker">
+              <button type="button" class="picker-btn" id="facBtn" disabled aria-haspopup="listbox" aria-expanded="false">
+                <span id="facBtnLabel">Pick a term first</span>
+                <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <div class="picks" id="facPicks"></div>
+            <div class="hint" id="facHint"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:10px;align-items:flex-end">
+        <div class="col" style="flex:0 1 320px">
+          <div class="field">
+            <label class="lab" for="speed">Starting speed</label>
+            <select class="sel" id="speed">
+              <option value="3">Gentle — 3 requests at a time</option>
+              <option value="6" selected>Normal — 6 at a time</option>
+              <option value="12">Fast — 12 at a time</option>
+            </select>
+          </div>
+        </div>
+        <div class="col" style="flex:1 1 320px">
+          <div class="field">
+            <label class="chk"><input type="checkbox" id="otherCourses" checked> Include each student's other current courses that you have access to</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" id="runBtn" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          Scan students
+        </button>
+        <button class="btn btn-ghost" id="refetchBtn" hidden>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Re-scan from Brightspace
+        </button>
+        <button class="btn btn-ghost" id="retryBtn" hidden>Reload my course list</button>
+        <button class="btn btn-ghost" id="cancelBtn" hidden>Stop</button>
+        <span class="hint" id="runHint" style="margin:0"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="progCard" hidden>
+    <div class="card-b">
+      <div class="prog-line"><span id="scanMsg">Starting…</span><span id="scanCount"></span></div>
+      <div class="bar" id="scanBarWrap"><i id="scanBar"></i></div>
+      <div class="prog-sub"><span id="scanRate"></span><span id="scanCalls"></span></div>
+      <div id="creditRow">
+        <div class="credit-line"><span>API credits remaining</span><span id="creditTxt">—</span></div>
+        <div class="bar credit" id="creditBar"><i id="creditFill" style="width:100%"></i></div>
+      </div>
+      <div class="credit-line" id="creditNone" hidden>
+        <span>This tenant doesn't report an API quota — the scan only eases off if Brightspace pushes back.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="resCard" hidden>
+    <div class="card-h">
+      <h2>Students</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <input class="search" id="search" type="search" placeholder="Filter by student, ID, email or course…">
+        <button class="btn btn-ghost btn-sm" id="expandBtn">Expand all</button>
+        <button class="btn btn-ghost btn-sm" id="collapseBtn">Collapse all</button>
+        <button class="btn btn-ghost btn-sm" id="csvBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          CSV
+        </button>
+        <button class="btn btn-ghost btn-sm" id="xlsxBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Excel
+        </button>
+      </div>
+    </div>
+    <div class="card-b" style="padding-bottom:0">
+      <div class="cats" id="cats"></div>
+      <div class="sumline"><span class="hint" id="filterNote" style="margin:0"></span><span class="hint" id="skipNote" style="margin:0"></span></div>
+    </div>
+    <div class="clist-wrap">
+      <div class="clist">
+        <div class="grid chead">
+          <div></div>
+          <div>Student</div>
+          <div class="r">Courses</div>
+          <div class="r">Grade</div>
+          <div class="r">Missing work</div>
+          <div class="r">Attendance</div>
+          <div class="r">Last access</div>
+        </div>
+        <div id="students"></div>
+        <div class="empty" id="emptyRow" hidden>Nothing matches that filter.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span id="footLeft"></span>
+    <span id="footRight"></span>
+  </div>
+</div>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+/* =====================================================================
+   At-Risk Student Radar — self-contained Brightspace page.
+   Session-authenticated (no keys, no ID/Key signing).
+
+   Same chassis as Instructor Tool Usage: the signed-in account's own
+   enrollments are read once on load and grouped into terms and
+   departments. Only sections in session today are offered.
+
+   Scan students
+     Phase 1  every course in the filter: roster, last access, current
+              grade per student, missing work, attendance
+     Phase 2  each of those students' OTHER current courses (from their
+              own enrollments), read for just those students
+   Four flags per student per course, weighted:
+     1 Grade (most important)  2 Last access (least)  3 Missing work  4 Attendance
+   ===================================================================== */
+
+const CONFIG = {
+  courseOfferingTypeId: 3,
+  fallbackVersions:     { lp:'1.52', le:'1.86' },
+
+  /* Classlist roles. Matched exactly (case-insensitive) against the role name.
+     EDIT to match your org's role names. */
+  instructorRoles: ['Instructor', 'Faculty'],
+  studentRoles:    ['Student', 'Learner'],
+
+  /* Only course sections in session today: start date passed, end date not yet. */
+  currentOnly: true,
+
+  /* Courses in these terms never count against a student (matched anywhere in the term name, any case). */
+  excludeTerms: ['Training', 'Master'],   // EDIT: sandbox / master-course terms at your school
+
+  /* 1 — Current grade. Same math as the Department Grades widget. */
+  grade: {
+    atRisk:  70,          // below this = flagged
+    failing: 60,          // below this = flagged as failing (weighs more)
+    minGradedShare: 0.15, // the grade only counts once this share of the final grade has been graded
+    /* Optional. Course codes are compared with dashes, underscores and spaces removed. */
+    suCodes: [], suAtRisk: 75, suFailing: 70,   // Successful / Unsuccessful courses, e.g. ['ENG010', 'ENG011']
+    /* Programs whose grades aren't computed here; the cell links to the gradebook instead. e.g. ['NUR', 'RAD'] */
+    gradebookOnlyPrefixes: []
+  },
+
+  /* 2 — Course activity. */
+  inactiveDays: 7,        // no course access in this many days (or never, once the course is this old)
+
+  /* 3 — Missing work: past-due Dropbox folders, quizzes and graded discussion topics with nothing turned in. */
+  missingMin: 2,
+
+  /* 4 — Attendance. Each school's scheme differs: points per mark (percent).
+     EDIT to match the status symbols in your attendance schemes. */
+  attendance: {
+    marks: { 'P':100, 'T':50, 'A':0, 'EX':100 },
+    defaultConcern: 85,   // used when a register has no Cause for Concern % (= absences above 15%)
+    minSessions: 3        // a student needs this many marked sessions before attendance can flag
+  },
+
+  /* Only list students with a grade flag in at least one course (their other flags still show). */
+  onlyGradeFlagged: true,
+
+  /* Risk score weights (1 most important ... 2 least; 3 and 4 equal). */
+  weights: { grade:4, missing:2, attendance:2, inactive:1 },
+
+  timeZone:         Intl.DateTimeFormat().resolvedOptions().timeZone,   // the viewer's own time zone
+  concurrency:      6,      // starting speed (Speed menu)
+  loadConcurrency:  12,     // course reads during the opening load
+  minConcurrency:   2,
+  maxConcurrency:   24,     // the scan speeds up toward this while Brightspace keeps answering
+  rampEvery:        25,     // clean responses in a row before adding one more request at a time
+  coolDownMs:       5000,   // after Brightspace pushes back, hold the slower speed this long
+  recoverEvery:     4,      // then climb back this fast (clean responses per step) to just under the old speed
+  maxHtmlPages:     40,
+  gridQuickMs:      4000,   // first try: how long to wait for a grid to redraw after 250-per-page or Next
+  gridWaitMs:       8000,   // retry wait, used only when the quick read timed out and missed a student
+  maxFrames:        6,      // hidden pages read at once (attendance / classlist grids that page)
+  lowCredits:       15,
+  maxRetries:       5,      // network errors / timeouts
+  max429Retries:    40,     // rate limits: wait and ease back, never give up early
+  requestTimeoutMs: 30000,
+  cacheMinutes:     10,
+  demoMode:         'auto', // 'auto' | 'on' | 'off'
+  debug:            false
+};
+
+const ORIGIN = location.origin;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dbg = (...a) => { if (CONFIG.debug && window.console) console.log('[At-Risk Radar]', ...a); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const DAY = 86400000;
+const NO_ID = '0';
+const lc = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase();
+const ROLE_FAC = new Set(CONFIG.instructorRoles.map(lc));
+const ROLE_STU = new Set(CONFIG.studentRoles.map(lc));
+const MARKS = new Map(Object.entries(CONFIG.attendance.marks).map(([k, v]) => [k.toUpperCase(), Number(v)]));
+
+const state = {
+  demo: false,
+  versions: { lp:null, le:null }, vsource:{},
+  selfId:'', selfName:'',
+  mine: null,            // current course records { id, name, code, termId, termName, deptId, deptName, start, end }
+  unread: 0, inactive: 0, notCurrent: 0,
+  rosters: new Map(),    // course id -> { students, faculty } (LP enrollments; shared by the Faculty filter)
+  rosterJob: null,
+  courseInfo: new Map(), // course id -> record, for courses outside your own enrollments (phase 2)
+  results: new Map(),    // course id -> scanned course
+  userCourses: new Map(),// student id -> Set of their current course ids (phase 2)
+  scope: [],             // course ids the last scan was filtered to
+  students: [],          // built student list
+  filter: 'all', search: '',
+  open: new Set(),
+  noPhase2: '',
+  emails: new Map(),     // student id -> email from the user profile
+  emailTried: new Set(),
+  running: false, cancelled: false,
+  t0: 0, stats: { total:0, done:0 }
+};
+
+/* ======================= NETWORK: parallel + adaptive ======================= */
+/* ======================= NETWORK: parallel + adaptive ======================= */
+const net = { pages:0, pageMs:0, n:CONFIG.concurrency, gate:0, streak:0, inflight:0, peak:0, calls:0, quota:'unknown', limit:null, remaining:null };
+
+/* Every request takes a slot, so nested pools (courses -> items) never exceed
+   the Speed setting. */
+const slots = { active:0, q:[] };
+function acquire() {
+  return new Promise(res => {
+    const go = () => { if (slots.active < net.n) { slots.active++; res(); return true; } return false; };
+    if (!go()) slots.q.push(go);
+  });
+}
+function pumpSlots() { while (slots.q.length && slots.active < net.n) { const nx = slots.q.shift(); if (!nx()) { slots.q.unshift(nx); break; } } }
+function release() { slots.active--; pumpSlots(); }
+
+class ApiError extends Error { constructor(status, msg, path) { super(msg); this.status = status; this.path = path; } }
+
+/* Speed control.
+   Pushback (429): wait what Brightspace asks, drop to 3/4 speed for a short cool-down,
+   and remember the speed that hit the wall. One ease-back per wall — a burst of 429s
+   from the same moment only trims once.
+   Recovery: after the cool-down, climb back quickly (one more at a time every few clean
+   answers) up to just under the speed that hit the wall, then keep probing upward at
+   the normal pace. If a minute passes with no pushback, that wall is forgotten. */
+function slowDown(pause) {
+  const now = Date.now();
+  if (now - (net.lastCut || 0) > 2000) {
+    net.wall = net.n;
+    net.n = Math.max(CONFIG.minConcurrency, Math.floor(net.n * 0.75));
+    net.lastCut = now;
+    net.coolUntil = now + Math.max(CONFIG.coolDownMs, pause || 0);
+    net.cuts = (net.cuts || 0) + 1;
+  }
+  net.streak = 0;
+  note('Brightspace asked us to slow down — easing back to ' + net.n + ' at a time for a moment…');
+}
+function speedUp() {
+  const now = Date.now();
+  if (now < (net.coolUntil || 0) || net.n >= CONFIG.maxConcurrency) return;
+  if (net.wall && now - net.lastCut > 60000) net.wall = 0;                 // a quiet minute: try past the old wall
+  const fast = net.wall && net.n < net.wall - 1;                           // still below where we hit the wall
+  if (++net.streak >= (fast ? CONFIG.recoverEvery : CONFIG.rampEvery)) {
+    net.n++; net.streak = 0; pumpSlots();
+    if (fast && net.n >= net.wall - 1) note('Back up to ' + net.n + ' at a time — checking whether Brightspace allows more…');
+  }
+}
+
+async function rlFetch(url, init) {
+  for (let attempt = 0; ; attempt++) {
+    const wait = net.gate - Date.now();
+    if (wait > 0) await sleep(wait);
+
+    await acquire();
+    net.inflight++; net.calls++;
+    if (net.inflight > net.peak) net.peak = net.inflight;
+
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, CONFIG.requestTimeoutMs) : null;
+
+    let res = null, err = null;
+    try {
+      const opts = Object.assign({ credentials:'same-origin', headers:{ Accept:'application/json' } }, init || {});
+      if (ctrl) opts.signal = ctrl.signal;
+      res = await fetch(url, opts);
+    } catch (e) { err = e; }
+    finally { if (timer) clearTimeout(timer); net.inflight--; release(); }
+
+    if (err) {
+      if (attempt >= CONFIG.maxRetries) {
+        throw new ApiError(0, (err.name === 'AbortError' ? 'request timed out' : 'network error') + ' — Brightspace didn\'t respond', url);
+      }
+      net.streak = 0;
+      await sleep(Math.min(8000, 600 * Math.pow(2, attempt)));
+      if (attempt >= 1) note('Brightspace is slow to respond — retrying…');
+      continue;
+    }
+
+    readCredits(res);
+
+    if (res.status !== 429) { speedUp(); return res; }
+    if (attempt >= CONFIG.max429Retries) return res;   // rate limits never end the scan: wait, ease back, carry on
+
+    const ra = Number(res.headers.get('Retry-After'));
+    const pause = (Number.isFinite(ra) && ra > 0) ? ra * 1000 : Math.min(15000, 500 * Math.pow(2, Math.min(attempt, 5)));
+    net.gate = Math.max(net.gate, Date.now() + pause);
+    slowDown(pause);
+  }
+}
+
+/* Session calls often carry no quota header, and some tenants stamp a
+   placeholder zero. A genuinely exhausted quota answers 429, not 200. */
+function quotaAbsent() {
+  if (net.quota === 'absent') return;
+  const spurious = net.quota === 'unknown';
+  net.quota = 'absent'; net.remaining = null; net.limit = null;
+  if (spurious) net.gate = 0;
+  $('creditRow').hidden = true;
+  $('creditNone').hidden = false;
+}
+function readCredits(res) {
+  const raw = res.headers.get('X-Rate-Limit-Remaining');
+  const rem = (raw == null || String(raw).trim() === '') ? NaN : Number(raw);
+  if (!Number.isFinite(rem) || (rem <= 0 && res.status !== 429)) { quotaAbsent(); return; }
+  if (net.quota !== 'live') { net.quota = 'live'; $('creditRow').hidden = false; $('creditNone').hidden = true; }
+  net.remaining = rem;
+  const lim = Number(res.headers.get('X-Rate-Limit-Limit'));
+  if (Number.isFinite(lim) && lim > 0) net.limit = lim;
+  if (rem <= CONFIG.lowCredits) {
+    const rst = Number(res.headers.get('X-Rate-Limit-Reset'));
+    let until = Date.now() + 3000;
+    if (Number.isFinite(rst) && rst > 0) until = rst > 1e9 ? rst * 1000 : Date.now() + rst * 1000;
+    net.gate = Math.max(net.gate, Math.min(until, Date.now() + 65000));
+    note('Only ' + rem + ' API credits left — waiting for the reset…');
+  }
+  const lm = net.limit || Math.max(rem, 1);
+  const pct = Math.max(0, Math.min(100, (rem / lm) * 100));
+  $('creditFill').style.width = pct + '%';
+  $('creditTxt').textContent = rem + (net.limit ? ' / ' + net.limit : '');
+  const bar = $('creditBar');
+  bar.classList.toggle('low',  pct <= 30 && pct > 10);
+  bar.classList.toggle('crit', pct <= 10);
+}
+
+async function getJSON(path, o) {
+  o = o || {};
+  if (state.demo) return demoJSON(path);
+  const url = /^https?:/i.test(path) ? path : ORIGIN + path;
+  const res = await rlFetch(url);
+  if (res.status === 404 && 'ok404' in o) return o.ok404;
+  if (!res.ok) {
+    let body = '';
+    try { body = (await res.text()).slice(0, 160); } catch (e) {}
+    throw new ApiError(res.status, res.status + ' ' + res.statusText + (body ? ' — ' + body : ''), path);
+  }
+  const text = await res.text();
+  if (!text.trim()) return ('ok404' in o) ? o.ok404 : null;
+  return JSON.parse(text);
+}
+
+async function getHTML(path, o) {
+  o = o || {};
+  if (state.demo) return demoHTML(path);
+  const url = /^https?:/i.test(path) ? path : ORIGIN + path;
+  const res = await rlFetch(url, { headers:{ Accept:'text/html,application/xhtml+xml' } });
+  if (res.status === 404 && 'ok404' in o) return o.ok404;
+  if (!res.ok) throw new ApiError(res.status, res.status + ' ' + res.statusText, path);
+  return await res.text();
+}
+
+/* Walks any D2L list shape: PagedResultSet (Items + bookmark), ObjectListPage
+   (Objects + Next) or a plain array. onPage(count) -> false stops early. */
+async function getList(path, onPage) {
+  const out = [];
+  let url = path, guard = 0;
+  while (url && guard++ < 400) {
+    const data = await getJSON(url);
+    if (data == null) break;
+    if (Array.isArray(data)) { out.push(...data); break; }
+    if (Array.isArray(data.Items)) {
+      out.push(...data.Items);
+      const pi = data.PagingInfo || {};
+      url = (pi.HasMoreItems && pi.Bookmark) ? path + (path.indexOf('?') >= 0 ? '&' : '?') + 'bookmark=' + encodeURIComponent(pi.Bookmark) : null;
+    } else if (Array.isArray(data.Objects)) {
+      out.push(...data.Objects);
+      url = data.Next || null;
+    } else break;
+    if (onPage && onPage(out.length) === false) break;
+  }
+  return out;
+}
+
+/* Runs fn over items with a soft cap; the request slots do the real limiting. */
+function mapPool(items, fn, isCancelled, cap) {
+  cap = cap || Math.max(4, net.n * 2);
+  isCancelled = isCancelled || (() => false);
+  return new Promise(resolve => {
+    let i = 0, active = 0, done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    const pump = () => {
+      if (isCancelled()) { if (active === 0) finish(); return; }
+      while (active < cap && i < items.length) {
+        const item = items[i++];
+        active++;
+        Promise.resolve().then(() => fn(item)).catch(e => dbg('task failed', e && e.message)).then(() => { active--; pump(); });
+      }
+      if (active === 0 && i >= items.length) finish();
+    };
+    if (!items.length) finish(); else pump();
+  });
+}
+
+/* ------------------------------ VERSIONS ------------------------------ */
+async function resolveVersions() {
+  const found = {}, source = {};
+  let list = null;
+  try { list = await getJSON('/d2l/api/versions/'); } catch (e) { dbg('/d2l/api/versions/ unavailable', e.message); }
+  for (const key of ['lp', 'le']) {
+    let v = null;
+    if (Array.isArray(list)) {
+      const hit = list.find(x => x && String(x.ProductCode || '').toLowerCase() === key);
+      if (hit) v = hit.LatestVersion || hit.Version || null;
+    }
+    if (v) { found[key] = v; source[key] = 'tenant'; continue; }
+    try {
+      const p = await getJSON('/d2l/api/' + key + '/versions/');
+      v = p && (p.LatestVersion || p.Version || (Array.isArray(p) && p[0] && p[0].LatestVersion));
+    } catch (e) {}
+    if (v) { found[key] = v; source[key] = 'product'; }
+    else   { found[key] = CONFIG.fallbackVersions[key]; source[key] = 'fallback'; }
+  }
+  state.versions = found; state.vsource = source;
+}
+function paintVersions() {
+  const v = state.versions, s = state.vsource;
+  const tag = k => v[k] + (s[k] === 'fallback' ? '*' : '');
+  $('versions').innerHTML = 'API <code>LP ' + esc(tag('lp')) + ' · LE ' + esc(tag('le')) + '</code>';
+}
+const LP = () => state.versions.lp;
+const LE = () => state.versions.le;
+
+/* ============================ DATES ============================ */
+const toDate = v => { if (!v) return null; const d = v instanceof Date ? v : new Date(v); return isNaN(d) ? null : d; };
+const DT_PARTS = new Intl.DateTimeFormat('en-US', { timeZone:CONFIG.timeZone, month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit', hour12:true });
+const D_SHORT  = new Intl.DateTimeFormat('en-US', { timeZone:CONFIG.timeZone, month:'short', day:'numeric' });
+function fmtDT(v) {
+  const d = toDate(v); if (!d) return '';
+  const p = DT_PARTS.formatToParts(d).reduce((o, x) => (o[x.type] = x.value, o), {});
+  return p.month + ' ' + p.day + ', ' + p.year + ' ' + p.hour + ':' + p.minute + ' ' + p.dayPeriod;
+}
+function fmtD(v) { const d = toDate(v); return d ? D_SHORT.format(d) : ''; }
+function fmtSecs(s) { s = Math.round(s); if (s < 60) return s + 's'; const m = Math.floor(s / 60); return m + 'm ' + String(s % 60).padStart(2, '0') + 's'; }
+
+/* Matches "Sep 21, 2026 7:35 AM" and tolerant variants (full month, 24-hour). */
+const MON = { jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11 };
+const DATE_SRC = '([A-Za-z]{3,9})\\.?\\s+(\\d{1,2}),\\s+(\\d{4})(?:[\\s,]+(?:at\\s+)?(\\d{1,2}):(\\d{2})(?:\\s*([AaPp])\\.?[Mm]\\.?)?)?';
+const DATE_RE = new RegExp(DATE_SRC);
+function dateFromMatch(m, off) {
+  off = off || 1;
+  const mo = MON[String(m[off]).slice(0, 3).toLowerCase()];
+  if (mo == null) return null;
+  let h = 0, min = 0;
+  if (m[off + 3] != null) {
+    const hh = Number(m[off + 3]); min = Number(m[off + 4]);
+    if (m[off + 5]) { h = hh % 12; if (/p/i.test(m[off + 5])) h += 12; } else h = hh;
+  }
+  const d = new Date(Number(m[off + 2]), mo, Number(m[off + 1]), h, min);
+  return isNaN(d) ? null : d;
+}
+function parseDate(str) { const m = String(str || '').match(DATE_RE); return m ? dateFromMatch(m, 1) : null; }
+
+/* ============================ YOUR COURSES ============================ */
+const CACHE_KEY = 'd2lAtRiskRadar.v2';
+function cacheRead() { try { return JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
+function cacheWrite(v) { try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(v)); } catch (e) {} }
+
+function normalizeOUs(list, typeFilter) {
+  const seen = new Map();
+  for (const o of (list || [])) {
+    const src = o && o.OrgUnit ? o.OrgUnit : o;
+    if (!src) continue;
+    if (typeFilter != null && src.Type && Number(src.Type.Id) !== Number(typeFilter)) continue;
+    const id = String(src.Identifier != null ? src.Identifier : src.Id);
+    if (!id || seen.has(id)) continue;
+    seen.set(id, { id, name: String(src.Name || '').trim() });
+  }
+  return [...seen.values()];
+}
+
+/* In session today: start date passed and end date not yet (a missing date doesn't rule a course out). */
+function isCurrent(c) {
+  if (!CONFIG.currentOnly) return true;
+  const now = Date.now();
+  if (c.start && +new Date(c.start) > now) return false;
+  if (c.end && +new Date(c.end) < now) return false;
+  return true;
+}
+const EXCLUDE_TERMS = CONFIG.excludeTerms.map(lc).filter(Boolean);
+const excludedTerm = c => EXCLUDE_TERMS.some(t => lc(c.termName).includes(t));
+function courseRec(co, fallbackName) {
+  const s = co.Semester, d = co.Department;
+  const sid = s && (s.Identifier != null ? s.Identifier : s.Id);
+  const did = d && (d.Identifier != null ? d.Identifier : d.Id);
+  return {
+    id:       String(co.Identifier),
+    name:     String(co.Name || fallbackName || ''),
+    code:     String(co.Code || ''),
+    termId:   sid ? String(sid) : NO_ID,
+    termName: sid ? (String((s && s.Name) || '').trim() || 'Term ' + sid) : 'No term',
+    deptId:   did ? String(did) : NO_ID,
+    deptName: did ? (String((d && d.Name) || '').trim() || 'Department ' + did) : 'No department',
+    start:    co.StartDate || null,
+    end:      co.EndDate || null
+  };
+}
+
+async function loadMine(force) {
+  if (state.mine && !force) return state.mine;
+
+  if (!force && !state.demo) {
+    const c = cacheRead();
+    if (c && c.userId === state.selfId && c.mine && Date.now() - (c.savedAt || 0) < CONFIG.cacheMinutes * 60000) {
+      state.unread = c.unread || 0; state.inactive = c.inactive || 0; state.notCurrent = c.notCurrent || 0; state.excluded = c.excluded || 0;
+      state.mine = c.mine;
+      return state.mine;
+    }
+  }
+
+  state.cancelled = false; state.running = true;
+  state.t0 = Date.now(); state.stats.total = 0; state.stats.done = 0; net.calls = 0;
+  net.n = Math.max(Number($('speed').value) || CONFIG.concurrency, CONFIG.loadConcurrency);
+  $('progCard').hidden = false; $('cancelBtn').hidden = false;
+  $('scanBarWrap').classList.add('indet');
+  setScan('Finding the courses you\'re enrolled in…');
+
+  const raw = await getList('/d2l/api/lp/' + LP() + '/enrollments/myenrollments/?orgUnitTypeId=' + CONFIG.courseOfferingTypeId + '&isActive=true',
+    n => { $('scanCount').innerHTML = '<b>' + n.toLocaleString() + '</b> found'; $('mineCount').textContent = 'Reading your courses… ' + n.toLocaleString() + ' found'; return !state.cancelled; });
+  const stubs = normalizeOUs(raw, CONFIG.courseOfferingTypeId);
+  $('scanBarWrap').classList.remove('indet');
+
+  state.stats.total = stubs.length; state.t0 = Date.now();
+  setScan('Reading your course list to find its terms and departments…');
+
+  const out = [];
+  let unread = 0, inactive = 0, notCurrent = 0, excluded = 0;
+  await mapPool(stubs, async st => {
+    try {
+      const co = await getJSON('/d2l/api/lp/' + LP() + '/courses/' + st.id, { ok404:null });
+      if (!co) unread++;
+      else if (co.IsActive === false) inactive++;
+      else {
+        const rec = courseRec(co, st.name);
+        if (excludedTerm(rec)) excluded++;
+        else if (isCurrent(rec)) out.push(rec); else notCurrent++;
+      }
+    } catch (e) { unread++; dbg('course read failed', st.id, e.message); }
+    bump();
+  }, () => state.cancelled, CONFIG.loadConcurrency * 2);
+
+  state.unread = unread; state.inactive = inactive; state.notCurrent = notCurrent; state.excluded = excluded;
+  state.running = false;
+  $('progCard').hidden = true; $('cancelBtn').hidden = true;
+  net.n = Number($('speed').value) || CONFIG.concurrency;
+
+  if (state.cancelled) return null;
+  state.mine = out;
+  if (!state.demo) cacheWrite({ userId: state.selfId, savedAt: Date.now(), mine: out, unread, inactive, notCurrent, excluded });
+  return out;
+}
+
+/* Roster from enrollments (role names) — also feeds the Faculty filter. */
+async function getRoster(ou) {
+  let items = null;
+  try { items = await getList('/d2l/api/lp/' + LP() + '/enrollments/orgUnits/' + ou + '/users/'); }
+  catch (e) { dbg('roster api failed', ou, e.message); }
+  if (items) {
+    const students = [], faculty = [];
+    for (const it of items) {
+      const u = it.User || {}, role = lc(it.Role && it.Role.Name);
+      const rec = { id:String(u.Identifier), name:String(u.DisplayName || ((u.FirstName || '') + ' ' + (u.LastName || '')).trim() || 'User ' + u.Identifier), role: (it.Role && it.Role.Name) || '', email: u.EmailAddress || '', orgId: u.OrgDefinedId || '' };
+      if (ROLE_STU.has(role)) students.push(rec);
+      else if (ROLE_FAC.has(role)) faculty.push(rec);
+    }
+    return { students, faculty, source:'api' };
+  }
+  // Fallback: the classlist page (names only, no ids).
+  const rows = await readAllPages('/d2l/lms/classlist/classlist.d2l?ou=' + ou, parseClasslistRows) || [];   // every page, at the most rows per page
+  return {
+    students: rows.filter(r => ROLE_STU.has(lc(r.role))).map(r => ({ id:null, name:r.name, role:r.role })),
+    faculty:  rows.filter(r => ROLE_FAC.has(lc(r.role))).map(r => ({ id:null, name:r.name, role:r.role })),
+    source:'classlist'
+  };
+}
+
+/* ============================ PICKERS ============================ */
+/* ============================ PICKERS ============================ */
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity:'base', numeric:true });
+const numId = x => Number(x) || 0;
+
+function termOptions() {
+  const m = new Map();
+  for (const c of state.mine || []) {
+    if (!m.has(c.termId)) m.set(c.termId, { id:c.termId, name:c.termName, n:0 });
+    m.get(c.termId).n++;
+  }
+  return [...m.values()].sort((a, b) => numId(b.id) - numId(a.id));   // newest first
+}
+function deptOptions() {
+  const terms = P.term.picked;
+  const m = new Map();
+  for (const c of state.mine || []) {
+    if (!terms.has(c.termId)) continue;
+    if (!m.has(c.deptId)) m.set(c.deptId, { id:c.deptId, name:c.deptName, n:0 });
+    m.get(c.deptId).n++;
+  }
+  return [...m.values()].sort(byName);
+}
+function courseRecords() {
+  const terms = P.term.picked, depts = P.dept.picked, fac = P.fac ? P.fac.picked : new Set();
+  return (state.mine || []).filter(c => terms.has(c.termId) && (!depts.size || depts.has(c.deptId)) && (!fac.size || teaches(c, fac))).sort(byName);
+}
+
+/* ---------- faculty (read from each course's roster, on demand) ---------- */
+const facKey = f => f.id ? 'u' + f.id : 'n:' + lc(f.name);
+const teaches = (c, keys) => { const ro = state.rosters.get(c.id); return !!ro && ro.faculty.some(f => keys.has(facKey(f))); };
+/* Brightspace names read "Surname, Given" — sort on the part before the comma. */
+const lastName = n => { const s = String(n || '').trim(); return (s.indexOf(',') > 0 ? s.slice(0, s.indexOf(',')) : s.split(/\s+/).pop()).toLowerCase(); };
+function facultyScope() {
+  const t = P.term.picked, d = P.dept.picked;
+  return (state.mine || []).filter(c => t.has(c.termId) && (!d.size || d.has(c.deptId)));
+}
+function facultyOptions() {
+  const m = new Map();
+  for (const c of facultyScope()) {
+    const ro = state.rosters.get(c.id);
+    if (!ro) continue;
+    for (const f of ro.faculty) {
+      const k = facKey(f);
+      if (!m.has(k)) m.set(k, { id:k, name:f.name, n:0, depts:new Set() });
+      const o = m.get(k); o.n++; o.depts.add(c.deptName);
+    }
+  }
+  return [...m.values()].map(o => ({ id:o.id, name:o.name, n:o.n, sub:[...o.depts].sort().join(' · ') }))
+    .sort((a, b) => lastName(a.name).localeCompare(lastName(b.name)) || byName(a, b));
+}
+const rosterFail = new Map();
+let rosterPaint = 0;
+function paintRosterProg(force) {
+  const now = Date.now();
+  if (!force && now - rosterPaint < 300) return;
+  rosterPaint = now;
+  const j = state.rosterJob;
+  const fails = facultyScope().filter(c => rosterFail.has(c.id)).length;
+  $('facHint').textContent = j ? 'Reading faculty from the classlists… ' + j.done + ' / ' + j.total + ' courses'
+    : fails ? fails + ' classlist' + (fails === 1 ? '' : 's') + ' couldn\'t be read, so those courses can\'t be matched to faculty.' : '';
+  if (openP === P.fac || openP === P.course) renderOptions(openP);
+}
+async function ensureRosters(list) {
+  if (state.rosterJob) { await state.rosterJob.promise; }
+  const need = list.filter(c => !state.rosters.has(c.id) && !rosterFail.has(c.id));
+  if (!need.length) return;
+  const job = { done:0, total:need.length };
+  state.rosterJob = job;
+  paintRosterProg(true);
+  job.promise = mapPool(need, async c => {
+    try { state.rosters.set(c.id, await getRoster(c.id)); }
+    catch (e) { rosterFail.set(c.id, e.message || String(e)); }
+    job.done++;
+    paintRosterProg(false);
+  });
+  await job.promise;
+  state.rosterJob = null;
+  paintRosterProg(true);
+  cascade();
+}
+function courseOptions() {
+  const multiTerm = P.term.picked.size > 1;
+  return courseRecords().map(c => ({ id:c.id, name:c.name, sub:c.code + (multiTerm ? ' · ' + c.termName : '') }));
+}
+
+const P = {};
+let openP = null;
+
+function makePicker(key, cfg) {
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-multiselectable', 'true');
+  menu.innerHTML =
+    '<div class="menu-top"><input type="search" placeholder="' + esc(cfg.search) + '" autocomplete="off">' +
+    '<button type="button" data-a="all">All</button><button type="button" data-a="none">None</button></div>' +
+    '<div class="menu-status" hidden></div><div class="menu-list"></div>' +
+    '<div class="menu-foot"><span>None selected</span><button type="button" data-a="done">Done</button></div>';
+  document.body.appendChild(menu);
+
+  const p = {
+    key, cfg, menu,
+    btn: $(cfg.btn), label: $(cfg.label), picksEl: $(cfg.picks),
+    input: menu.querySelector('input'), status: menu.querySelector('.menu-status'), list: menu.querySelector('.menu-list'), count: menu.querySelector('.menu-foot span'),
+    picked: new Set(), cursor: -1
+  };
+  p.btn.onclick = e => { e.stopPropagation(); openPicker(p, openP !== p); };
+  p.input.oninput = () => { p.cursor = -1; renderOptions(p); };
+  menu.addEventListener('click', e => e.stopPropagation());
+  menu.querySelector('[data-a="all"]').onclick = () => { visibleOpts(p).forEach(o => p.picked.add(o.id)); renderOptions(p); changed(p); };
+  menu.querySelector('[data-a="none"]').onclick = () => { p.picked.clear(); renderOptions(p); changed(p); };
+  menu.querySelector('[data-a="done"]').onclick = () => { openPicker(p, false); p.btn.focus(); };
+  P[key] = p;
+  return p;
+}
+function visibleOpts(p) {
+  const q = p.input.value.trim().toLowerCase();
+  return p.cfg.options().filter(o => !q || o.name.toLowerCase().includes(q) || String(o.sub || '').toLowerCase().includes(q));
+}
+function placeMenu(p) {
+  const b = p.btn.getBoundingClientRect();
+  const m = p.menu;
+  const w = Math.max(300, b.width);
+  m.style.left  = Math.max(6, Math.min(b.left, window.innerWidth - w - 6)) + 'px';
+  m.style.width = w + 'px';
+  const below = window.innerHeight - b.bottom;
+  if (below < 260 && b.top > below) { m.style.top = ''; m.style.bottom = (window.innerHeight - b.top + 4) + 'px'; }
+  else { m.style.bottom = ''; m.style.top = (b.bottom + 4) + 'px'; }
+}
+function openPicker(p, on) {
+  if (openP && openP !== p) openPicker(openP, false);
+  p.menu.dataset.open = on ? '1' : '0';
+  p.btn.setAttribute('aria-expanded', String(!!on));
+  if (on) {
+    openP = p;
+    placeMenu(p);
+    p.input.value = ''; p.cursor = -1;
+    renderOptions(p);                  // live: rebuilt from the current term / department every time it opens
+    p.input.focus();
+    if (p === P.fac || (p === P.course && P.fac.picked.size)) ensureRosters(facultyScope());
+  } else if (openP === p) openP = null;
+}
+function renderOptions(p) {
+  const list = visibleOpts(p);
+  const st = p.cfg.status ? p.cfg.status() : '';
+  p.status.hidden = !st; p.status.textContent = st;
+  const keepScroll = p.list.scrollTop;
+  if (!list.length) { p.list.innerHTML = '<div class="menu-empty">' + esc(st ? 'Reading faculty…' : p.cfg.empty) + '</div>'; }
+  else {
+    p.list.innerHTML = list.map((o, i) =>
+      '<div class="opt" role="option" data-id="' + esc(o.id) + '" data-i="' + i + '" aria-selected="' + p.picked.has(o.id) + '">' +
+        '<span class="box"></span><span class="nm">' + esc(o.name) + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + '</span>' +
+        (o.n != null ? '<span class="id">' + o.n + (o.n === 1 ? ' course' : ' courses') + '</span>' : '') +
+      '</div>').join('');
+    [...p.list.querySelectorAll('.opt')].forEach(el => {
+      el.onclick = () => togglePick(p, el.dataset.id);
+      el.onmouseenter = () => { p.cursor = Number(el.dataset.i); paintCursor(p); };
+    });
+  }
+  p.list.scrollTop = keepScroll;
+  paintCursor(p);
+  p.count.textContent = p.picked.size ? p.picked.size + ' selected' : 'None selected';
+}
+function paintCursor(p) { [...p.list.querySelectorAll('.opt')].forEach(el => el.classList.toggle('cursor', Number(el.dataset.i) === p.cursor)); }
+function togglePick(p, id) {
+  if (p.picked.has(id)) p.picked.delete(id); else p.picked.add(id);
+  const el = p.list.querySelector('.opt[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+  if (el) el.setAttribute('aria-selected', String(p.picked.has(id)));
+  p.count.textContent = p.picked.size ? p.picked.size + ' selected' : 'None selected';
+  changed(p);
+}
+function changed() { cascade(); }
+
+/* Keeps term -> department -> course consistent: a choice that no longer
+   exists under the parent selection is dropped. */
+function cascade() {
+  if (!P.term) return;
+  const prune = (p, opts) => { const ok = new Set(opts.map(o => o.id)); [...p.picked].forEach(id => { if (!ok.has(id)) p.picked.delete(id); }); return opts; };
+  const tOpts = prune(P.term, state.mine ? termOptions() : []);
+  const dOpts = prune(P.dept, deptOptions());
+  const fOpts = state.rosterJob ? facultyOptions() : prune(P.fac, facultyOptions());   // never drop a pick while classlists are still arriving
+  const cOpts = state.rosterJob ? courseOptions() : prune(P.course, courseOptions());
+  const hasT = P.term.picked.size > 0, hasD = P.dept.picked.size > 0, hasF = P.fac.picked.size > 0;
+
+  P.term.btn.disabled   = !tOpts.length;
+  P.dept.btn.disabled   = !hasT || !dOpts.length;
+  P.fac.btn.disabled    = !hasT;
+  P.course.btn.disabled = !(hasD || hasF);
+
+  const lbl = (p, opts, none, plural) => {
+    const picked = opts.filter(o => p.picked.has(o.id));
+    p.label.textContent = !picked.length ? none : picked.length === 1 ? picked[0].name : picked.length + ' ' + plural + ' selected';
+  };
+  if (state.mine) lbl(P.term, tOpts, 'Select a term…', 'terms');
+  if (!hasT) P.dept.label.textContent = 'Pick a term first';
+  else if (!dOpts.length) P.dept.label.textContent = 'No departments in that term';
+  else lbl(P.dept, dOpts, hasF ? 'Any department' : 'Select a department…', 'departments');
+  if (!hasT) P.fac.label.textContent = 'Pick a term first';
+  else lbl(P.fac, fOpts, 'Any faculty', 'faculty');
+  if (!(hasD || hasF)) P.course.label.textContent = 'Pick a department or faculty first';
+  else lbl(P.course, cOpts, 'All ' + cOpts.length + ' course' + (cOpts.length === 1 ? '' : 's') + (hasF ? ' they teach' : ' in the department'), 'courses');
+
+  renderChips(P.term, tOpts); renderChips(P.dept, dOpts); renderChips(P.fac, fOpts); renderChips(P.course, cOpts);
+
+  const ready = hasT && (hasD || hasF);
+  $('runBtn').disabled = state.running || !ready;
+  if (!state.running) {
+    const n = targetCourses().length;
+    $('runHint').textContent = !ready ? '' : (hasF && state.rosterJob) ? 'Matching courses to faculty…' : n + ' course' + (n === 1 ? '' : 's') + ' will be scanned.';
+  }
+}
+function renderChips(p, opts) {
+  const picked = opts.filter(o => p.picked.has(o.id));
+  const MAX = 8;
+  p.picksEl.innerHTML = picked.slice(0, MAX).map(o =>
+    '<span class="pick" title="' + esc(o.name) + '"><span>' + esc(o.name) + '</span><button type="button" data-id="' + esc(o.id) + '" aria-label="Remove ' + esc(o.name) + '">&times;</button></span>').join('') +
+    (picked.length > MAX ? '<span class="pick more">+' + (picked.length - MAX) + ' more</span>' : '');
+  [...p.picksEl.querySelectorAll('button')].forEach(b => b.onclick = e => { e.stopPropagation(); togglePick(p, b.dataset.id); });
+}
+function targetCourses() {
+  const recs = courseRecords();
+  return P.course.picked.size ? recs.filter(c => P.course.picked.has(c.id)) : recs;
+}
+
+/* ======================= HTML PAGES: shared readers ======================= */
+const cellText = td => td ? td.textContent.replace(/\s+/g, ' ').trim() : '';
+
+/* Finds the table whose header row has every column in `want` (short labels
+   only — Brightspace's search panels have one long concatenated "header"). */
+function findTable(doc, want) {
+  let best = null;
+  for (const tbl of [...doc.querySelectorAll('table')]) {
+    let heads = [...tbl.querySelectorAll('thead th')];
+    if (!heads.length) { const r0 = tbl.querySelector('tr'); if (r0) heads = [...r0.children]; }
+    const idx = {};
+    heads.forEach((h, i) => {
+      const t = cellText(h);
+      if (!t || t.length > 40) return;
+      for (const k of Object.keys(want)) if (idx[k] == null && want[k].test(t)) idx[k] = i;
+    });
+    if (Object.keys(want).some(k => idx[k] == null)) continue;
+    const tb = tbl.querySelector('tbody');
+    const rows = (tb ? [...tb.querySelectorAll(':scope > tr')] : [...tbl.querySelectorAll('tr')].slice(1)).filter(tr => !tr.querySelector('th') || tr.querySelector('td'));
+    if (!best || rows.length > best.rows.length) best = { idx, rows };
+  }
+  return best;
+}
+
+/* The enabled Next-Page control element, if any. */
+function findNextButton(doc) {
+  for (const el of [...doc.querySelectorAll('[onclick],d2l-button-icon,button,a')]) {
+    const label = (el.getAttribute('text') || el.getAttribute('title') || el.getAttribute('aria-label') || '');
+    if (!/next\s*page/i.test(label)) continue;
+    if (el.hasAttribute('disabled') || /disabled/i.test(el.className || '')) return null;
+    return el;
+  }
+  return null;
+}
+
+/* Reads a Brightspace grid page. One GET for single-page grids; multi-page
+   grids page through a form postback only Brightspace's own script can make,
+   so those are walked in a hidden same-origin iframe by clicking its real
+   Next Page control. Serialized: a full page is heavy. */
+/* enough(rows) -> true when the rows already include every student we need.
+   1. The plain page has them all: no hidden frame.
+   2. Otherwise a quick hidden-frame read (short waits when the grid doesn't change).
+   3. Still someone missing AND a wait ran out: read again with the full wait, so a
+      slow Brightspace page can cost time but never drop a student. */
+async function readAllPages(path, parse, enough, expected) {
+  const html = await getHTML(path, { ok404:null });
+  if (html == null) return null;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const first = parse(doc);
+  if (state.demo) return first;
+  const complete = rs => (enough && enough(rs)) || (expected > 0 && rs.length >= expected);
+  if (enough ? complete(first) : !morePages(doc, first.length)) return first;
+  if (enough && !morePages(doc, first.length)) return first;   // nothing to page through
+  let best = first;
+  const quick = await withIframe(() => pageViaIframe(path, parse, CONFIG.gridQuickMs));
+  if (quick && quick.rows.length >= best.length) best = quick.rows;
+  /* Re-read only on evidence pages went unread: stuck on a Next page, or the page-size
+     switch timed out and fewer rows than the course has. A student who simply isn't
+     in the grid (added later, different name) is no reason to read it again. */
+  const stuck = quick && !complete(best) && (quick.timedOutNext || (quick.timedOutSize && (!(expected > 0) || best.length < expected)));
+  if (stuck) {
+    const slow = await withIframe(() => pageViaIframe(path, parse, CONFIG.gridWaitMs));
+    if (slow && slow.rows.length > best.length) best = slow.rows;
+    net.retries = (net.retries || 0) + 1;
+  }
+  return best;
+}
+/* The grid's rows-per-page menu ("20 per page" … "250 per page"), and the biggest
+   size on it — 250 when offered. */
+function perPageSelect(doc) {
+  for (const sel of [...doc.querySelectorAll('select')]) {
+    const opts = [...sel.options].map(o => ({ value:o.value, n:parseInt((o.textContent || '').replace(/[^\d]/g, ''), 10), txt:o.textContent || '' }));
+    if (opts.length < 2 || !opts.every(o => Number.isFinite(o.n)) || !opts.some(o => /per\s*page/i.test(o.txt) || /^\s*\d+\s*$/.test(o.txt))) continue;
+    if (opts.some(o => /\bof\b/i.test(o.txt))) continue;   // "1 of 3" is the page picker, not the size menu
+    const best = opts.find(o => o.n === 250) || opts.reduce((a, b) => b.n > a.n ? b : a);
+    const cur = opts.find(o => o.value === sel.value) || opts[0];
+    return { sel, best, current: cur.n };
+  }
+  return null;
+}
+/* The grid's page picker ("1 of 3"), and which page is showing. */
+function pageNumSelect(doc) {
+  for (const sel of [...doc.querySelectorAll('select')]) {
+    const o = [...sel.options];
+    if (o.length && o.every(x => /^\s*\d+\s+of\s+\d+\s*$/i.test(x.textContent || ''))) return { sel, index: Math.max(0, sel.selectedIndex), pages: o.length };
+  }
+  return null;
+}
+/* Brightspace's own grid control inside the frame (UI.GC(gridId)) — its SetPageSize /
+   SetPageNum are what the page's menus call; firing a change event does nothing. */
+function gridControl(iframe, doc) {
+  let win = null; try { win = iframe.contentWindow; } catch (e) { return null; }
+  if (!win || !win.UI || typeof win.UI.GC !== 'function') return null;
+  for (const t of [...doc.querySelectorAll('table[id]')]) {
+    try { const g = win.UI.GC(t.id); if (g && typeof g.SetPageSize === 'function') return { id: t.id, g }; } catch (e) {}
+  }
+  return null;
+}
+
+/* More rows than this page shows: a Next control, a "1 of N" page picker past 1,
+   or a full page under a size menu that can go bigger. */
+function morePages(doc, rows) {
+  if (findNextButton(doc)) return true;
+  const pn = pageNumSelect(doc);
+  if (pn && (pn.pages > 1 || pn.index > 0)) return true;   // more pages, or left on a later page
+  const ps = perPageSelect(doc);
+  return !!(ps && ps.best.n > ps.current && rows >= ps.current);
+}
+/* Hidden-page reads are full Brightspace page loads, so only a few run at once —
+   but more than one, or a large scan waits on them one by one. */
+const frames = { active:0, q:[] };
+async function withIframe(fn) {
+  if (frames.active >= CONFIG.maxFrames) await new Promise(r => frames.q.push(r));
+  frames.active++;
+  const t0 = Date.now();
+  try { return await fn(); }
+  finally { net.pages++; net.pageMs += Date.now() - t0; frames.active--; const nx = frames.q.shift(); if (nx) nx(); }
+}
+function waitLoad(iframe, ms) {
+  return new Promise(resolve => {
+    let done = false;
+    const t = setTimeout(() => { if (!done) { done = true; resolve(false); } }, ms);
+    iframe.onload = () => { if (!done) { done = true; clearTimeout(t); resolve(true); } };
+  });
+}
+async function waitDoc(iframe, ms) {
+  const t0 = Date.now();
+  for (;;) {
+    let d = null;
+    try { d = iframe.contentDocument; } catch (e) { return null; }
+    if (d && d.readyState === 'complete' && d.querySelector('table')) return d;
+    if (Date.now() - t0 > ms) return d && d.querySelector('table') ? d : null;
+    await sleep(150);
+  }
+}
+async function pageViaIframe(path, parse, waitMs) {
+  let timedOutSize = false, timedOutNext = false;
+
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.cssText = 'position:fixed;left:-99999px;top:0;width:1280px;height:900px;border:0;visibility:hidden;';
+  const all = [];
+  const read = d => { try { const p = parse(d); return { p, s: JSON.stringify([p.length, p[0], p[p.length - 1]]) }; } catch (e) { return { p:[], s:'' }; } };
+  document.body.appendChild(iframe);
+  try {
+    const loaded = waitLoad(iframe, 25000);
+    iframe.src = ORIGIN + path;
+    await loaded;
+    let doc = await waitDoc(iframe, 8000);
+    if (!doc) return null;
+    let cur = read(doc);
+    /* Show as many rows per page as the grid allows (250) before reading. Brightspace
+       redraws the grid in place (no page reload), so watch the rows change. */
+    const ps = perPageSelect(doc);
+    const ctl = gridControl(iframe, doc);
+    if (ctl) {
+      /* 1. Biggest page size (Brightspace saves it, so later scans need no frame). */
+      if (ps && ps.best && ps.best.n > ps.current) {
+        try { ctl.g.SetPageSize(String(ps.best.n), true); } catch (e) { dbg('SetPageSize failed', e.message); }
+        const r = await waitChange(iframe, cur.s, read, waitMs);
+        if (r) { doc = r.doc; cur = r.cur; } else timedOutSize = true;
+      }
+      /* 2. Page 1 — Brightspace remembers the page a grid was left on. */
+      const pn = pageNumSelect(doc), c2 = gridControl(iframe, doc);
+      if (pn && pn.index > 0 && c2 && typeof c2.g.SetPageNum === 'function') {
+        try { c2.g.SetPageNum('1', true); } catch (e) { dbg('SetPageNum failed', e.message); }
+        const r = await waitChange(iframe, cur.s, read, waitMs);
+        if (r) { doc = r.doc; cur = r.cur; } else timedOutSize = true;
+      }
+    } else if (ps && ps.best && ps.sel.value !== ps.best.value) {
+      try {
+        ps.sel.value = ps.best.value;
+        ps.sel.dispatchEvent(new Event('change', { bubbles:true }));
+      } catch (e) { dbg('page size change failed', e.message); }
+      const r = await waitChange(iframe, cur.s, read, waitMs);
+      if (r) { doc = r.doc; cur = r.cur; }
+      else { timedOutSize = true; const d = iframe.contentDocument; if (d && d.querySelector('table')) { doc = d; cur = read(d); } }
+    }
+    all.push(...cur.p);
+    for (let i = 0; i < CONFIG.maxHtmlPages; i++) {
+      const btn = findNextButton(doc);
+      if (!btn) break;
+      try { btn.click(); } catch (e) { break; }
+      const r = await waitChange(iframe, cur.s, read, waitMs);
+      if (!r) { timedOutNext = true; break; }
+      doc = r.doc; cur = r.cur; all.push(...cur.p);
+    }
+    return { rows: all, timedOutSize, timedOutNext };
+  } catch (e) { dbg('iframe paging failed', e.message); return all.length ? { rows: all, timedOutNext: true } : null; }
+  finally { try { iframe.src = 'about:blank'; } catch (e) {} try { iframe.remove(); } catch (e) {} }
+}
+/* Resolves as soon as the grid shows different rows (in-place redraw or a new page)
+   and holds steady for a moment — no fixed wait for a reload that may never come. */
+async function waitChange(iframe, oldSig, read, ms) {
+  const t0 = Date.now();
+  let last = null, steady = 0;
+  while (Date.now() - t0 < ms) {
+    await sleep(120);
+    let d = null;
+    try { d = iframe.contentDocument; } catch (e) { return null; }
+    if (!d || d.readyState !== 'complete' || !d.querySelector('table')) { last = null; steady = 0; continue; }
+    const c = read(d);
+    if (!c.s || c.s === oldSig) { last = null; steady = 0; continue; }
+    if (last && last.s === c.s) { if (++steady >= 2) return { doc:d, cur:c }; }
+    else { last = c; steady = 0; }
+  }
+  return null;
+}
+
+/* ---- Department Grades helpers ---- */
+function clamp1dp(v, lo, hi) {
+  const bounded = isFinite(hi) ? Math.min(hi, v) : v;
+  return parseFloat(Math.max(lo, bounded).toFixed(1));
+}
+
+/* ─────────────────────────────────────────────────────
+   Exclude-flag overrides (weighted courses).
+   Some items — e.g. LTI / External Learning Tool items — come back from
+   the API with ExcludeFromFinalGradeCalculation: true even though D2L
+   still counts them. For each category with flagged items we compare
+   against D2L's own category row in /grades/values/ (GradeObjectType 9)
+   and, if counting the flagged items reproduces D2L's category %, return
+   their ids so they are counted. Genuinely excluded items stay excluded.
+───────────────────────────────────────────────────── */
+function itemWeightFn(items, catWeight) {
+  // Item .Weight should be the course-level share (e.g. 25 / 15 = 1.667).
+  // If the weights look category-level (summing past the category), rescale.
+  const sum = items.filter(o => !o.IsBonus).reduce((t, o) => t + (parseFloat(o.Weight) || 0), 0);
+  const scale = sum > catWeight * 1.01 ? catWeight / 100 : 1;
+  return o => (parseFloat(o.Weight) || 0) * scale;
+}
+
+function scorePct(o, v) {
+  const den = v.PointsDenominator > 0 ? v.PointsDenominator : o.MaxPoints;
+  return den > 0 ? v.PointsNumerator / den : 0;
+}
+
+function gradedValue(scoreMap, o) {
+  const v = scoreMap[String(o.Id)];
+  return (v && v.PointsNumerator != null && !v.IsExempt) ? v : null;
+}
+
+function excludeOverrides(allObjects, scoreMap, catMeta) {
+  const ids = new Set();
+  const numeric = allObjects.filter(o => o.GradeType === 'Numeric' && o.MaxPoints > 0);
+
+  for (const [catId, meta] of Object.entries(catMeta)) {
+    const items   = numeric.filter(o => String(o.CategoryId) === catId);
+    const flagged = items.filter(o => o.ExcludeFromFinalGradeCalculation);
+    if (!flagged.length) continue;
+
+    const w       = itemWeightFn(items, meta.weight);
+    const graded  = items.filter(o => !o.IsBonus && gradedValue(scoreMap, o));
+    const notExcl = graded.filter(o => !o.ExcludeFromFinalGradeCalculation);
+    const catPct  = list => {
+      const tw = list.reduce((t, o) => t + w(o), 0);
+      return tw > 0 ? list.reduce((t, o) => t + scorePct(o, gradedValue(scoreMap, o)) * w(o), 0) / tw * 100 : null;
+    };
+
+    const row    = scoreMap[catId];
+    const target = (row && row.PointsDenominator > 0) ? row.PointsNumerator / row.PointsDenominator * 100 : null;
+    const pAll   = catPct(graded), pNot = catPct(notExcl);
+
+    if (target != null && pAll != null &&
+        (pNot == null || Math.abs(pAll - target) < Math.abs(pNot - target))) {
+      flagged.forEach(o => ids.add(o.Id));
+    }
+  }
+  return ids;
+}
+
+/* ======================= HTML PAGES: classlist, attendance ======================= */
+const NAME_HDR = /^(?!.*user\s*name)(?!.*first)(?!.*last\s*name)(?!.*last\s*access).*\b(name|learner|student)\b/i;
+function parseClasslistRows(doc) {
+  const g = findTable(doc, { role:/\brole\b/i, name:NAME_HDR, last:/last\s*access/i }) || findTable(doc, { role:/\brole\b/i, name:NAME_HDR });
+  if (!g) return [];
+  return g.rows.map(tr => {
+    const c = [...tr.children];
+    if (c.length <= Math.max(g.idx.role, g.idx.name)) return null;
+    const links = [...c[g.idx.name].querySelectorAll('a')].map(a => cellText(a)).filter(t => /[A-Za-z]/.test(t));
+    const name = (links.find(t => /,/.test(t)) || links[0] || cellText(c[g.idx.name])).replace(/\s*\([^)]*\)\s*$/, '');
+    const lastText = g.idx.last != null && c[g.idx.last] ? cellText(c[g.idx.last]) : '';
+    return { name, role: cellText(c[g.idx.role]), last: parseDate(lastText), hasLast: g.idx.last != null };
+  }).filter(Boolean);
+}
+
+/* Names in Brightspace pages read "Surname, Given"; the API gives First/Last. Several keys per person so either form matches. */
+const normName = s => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[.,'’\-]/g, ' ').replace(/\s+/g, ' ').trim();
+function nameKeys(first, last, display) {
+  const k = new Set();
+  const f = normName(first), l = normName(last);
+  if (f && l) { k.add(l + ' ' + f); k.add(f + ' ' + l); }
+  if (display) { k.add(normName(display)); const d = String(display); if (d.indexOf(',') > 0) k.add(normName(d.split(',').slice(1).join(' ') + ' ' + d.split(',')[0])); }
+  return [...k].filter(Boolean);
+}
+
+/* Registers list: Register Name | Cause for Concern (%) | # of Sessions. */
+const NO_REGISTERS_RE = /no\s+registers\s+available/i;
+const rowCells = row => [...row.children].filter(c => c.tagName === 'TD' || c.tagName === 'TH');
+function parseRegisters(doc, html) {
+  let regs = [];
+  for (const table of [...doc.querySelectorAll('table')]) {
+    const rows = [...table.querySelectorAll('tr')];
+    let hi = -1, heads = null;
+    for (let i = 0; i < rows.length && i < 8; i++) {
+      const t = rowCells(rows[i]).map(c => cellText(c).toLowerCase());
+      if (t.some(x => x.indexOf('register') >= 0) && t.some(x => x.indexOf('session') >= 0)) { hi = i; heads = t; break; }
+    }
+    if (hi < 0) continue;
+    let nameIdx = heads.findIndex(h => h.indexOf('register') >= 0 && h.indexOf('name') >= 0);
+    if (nameIdx < 0) nameIdx = heads.findIndex(h => h.indexOf('register') >= 0);
+    const sessIdx = heads.findIndex(h => h.indexOf('session') >= 0 && h.indexOf('concern') < 0);
+    const concIdx = heads.findIndex(h => h.indexOf('concern') >= 0);
+    if (nameIdx < 0 || sessIdx < 0) continue;
+    for (let r = hi + 1; r < rows.length; r++) {
+      const cells = rowCells(rows[r]);
+      if (cells.length <= Math.max(nameIdx, sessIdx)) continue;
+      const link = cells[nameIdx].querySelector('a[href*="data_list"], a[href*="registerId"]');
+      const name = link ? cellText(link) : cellText(cells[nameIdx]);
+      if (!name && !link) continue;
+      const sm = cellText(cells[sessIdx]).match(/\d+/);
+      const cm = concIdx >= 0 && cells[concIdx] ? cellText(cells[concIdx]).match(/\d+(\.\d+)?/) : null;
+      const href = link ? link.getAttribute('href') : '';
+      const idm = (href || '').match(/registerId=(\d+)/i);
+      regs.push({ name: name || '(unnamed register)', sessions: sm ? parseInt(sm[0], 10) : 0, concern: cm ? Number(cm[0]) : null, registerId: idm ? idm[1] : null });
+    }
+    if (regs.length) break;
+  }
+  if (!regs.length) {   // no header row recognised: key off the register links
+    const seen = new Set();
+    for (const a of [...doc.querySelectorAll('a[href*="registerId="]')]) {
+      const m = (a.getAttribute('href') || '').match(/registerId=(\d+)/i);
+      if (!m || seen.has(m[1])) continue; seen.add(m[1]);
+      const row = a.closest('tr');
+      const nums = row ? rowCells(row).map(cellText).filter(x => /^\d+$/.test(x)) : [];
+      regs.push({ name: cellText(a) || '(unnamed register)', sessions: nums.length ? parseInt(nums[nums.length - 1], 10) : 0, concern: null, registerId: m[1] });
+    }
+  }
+  if (regs.length) return { registers: regs };
+  const body = (doc.body && doc.body.textContent) || '';
+  if (NO_REGISTERS_RE.test(body) || NO_REGISTERS_RE.test(html || '')) return { registers: [], none: true };
+  return { registers: [], unread: true };
+}
+
+/* Attendance data: one row per learner — a name link, then a mark per session
+   ("-" = not taken). The grid with the most such rows wins. Any column that
+   reads like a percentage is kept as Brightspace's own figure. */
+function parseAttendanceGrid(doc) {
+  let best = [];
+  for (const table of [...doc.querySelectorAll('table')]) {
+    const out = [];
+    for (const tr of [...table.querySelectorAll('tr')]) {
+      if (tr.querySelector('table')) continue;
+      const cells = rowCells(tr);
+      if (cells.length < 2 || cells.every(c => c.tagName === 'TH')) continue;
+      let ni = -1, link = null;
+      for (let i = 0; i < cells.length; i++) {
+        const a = [...cells[i].querySelectorAll('a')].find(x => /[A-Za-z]{2}/.test(cellText(x)) && cellText(x).length > 3);
+        if (a) { ni = i; link = a; break; }
+      }
+      if (ni < 0) continue;
+      const marks = []; let pct = null;
+      for (let i = ni + 1; i < cells.length; i++) {
+        let t = cellText(cells[i]).toUpperCase();
+        if (!t) { const img = cells[i].querySelector('img[alt],img[title]'); if (img) t = String(img.getAttribute('alt') || img.getAttribute('title') || '').trim().toUpperCase(); }
+        if (MARKS.has(t)) marks.push(t);
+        else if (/^\d+(\.\d+)?\s*%$/.test(t)) pct = parseFloat(t);
+      }
+      if (!marks.length && pct == null && !cells.slice(ni + 1).some(c => /^-$/.test(cellText(c)))) continue;
+      const blob = [link.getAttribute('href'), link.getAttribute('onclick'), tr.innerHTML.slice(0, 2000)].join(' ');
+      const um = blob.match(/(?:userId|UserId|uid|ui)=(\d+)/) || blob.match(/[?&(,'"](?:userid|user)[=,'"\s:]+(\d{3,})/i);
+      out.push({ uid: um ? um[1] : null, name: cellText(link).replace(/\s*\([^)]*\)\s*$/, ''), marks, pct });
+    }
+    if (out.length > best.length) best = out;
+  }
+  return best;
+}
+
+/* ============================ GRADES ============================ */
+/* Department Grades math (points or weighted, drops, bonus, exempt, the
+   exclude-flag override). Returns { pct, share } — share = how much of the
+   final grade has been graded so far — or null when nothing is graded. */
+function currentGrade(config, scoreMap) {
+  const { allObjects, categories, gradingSystem, finalCalcObj } = config;
+  const isWeighted = gradingSystem === 'Weighted';
+  const CAP = (finalCalcObj && finalCalcObj.CanExceedMaxPoints === true) ? Infinity : 100;
+
+  const catMeta = {};
+  categories.forEach(cat => {
+    if (cat.Weight != null && !cat.ExcludeFromFinalGrade) {
+      catMeta[String(cat.Id)] = { weight: parseFloat(cat.Weight), canExceed: cat.CanExceedMax === true, dropLowest: cat.NumberOfLowestToDrop || 0, dropHighest: cat.NumberOfHighestToDrop || 0 };
+    }
+  });
+  const overrides = isWeighted ? excludeOverrides(allObjects, scoreMap, catMeta) : new Set();
+  const allItems = allObjects.filter(o => o.GradeType === 'Numeric' && o.MaxPoints > 0 && (!o.ExcludeFromFinalGradeCalculation || overrides.has(o.Id)));
+  if (!allItems.length) return null;
+
+  if (!isWeighted) {
+    let gradedRegMax = 0, totalRegMax = 0, curNum = 0;
+    allItems.forEach(o => {
+      const val = scoreMap[String(o.Id)];
+      if (val && val.IsExempt) return;
+      const graded = val && val.PointsNumerator != null;
+      const pts = graded ? val.PointsNumerator : 0;
+      if (o.IsBonus) { if (graded) curNum += pts; }
+      else { totalRegMax += o.MaxPoints; if (graded) { gradedRegMax += o.MaxPoints; curNum += pts; } }
+    });
+    if (!totalRegMax || gradedRegMax === 0) return null;
+    return { pct: clamp1dp(curNum / gradedRegMax * 100, 0, CAP), share: gradedRegMax / totalRegMax };
+  }
+
+  const rawCatItems = {}, uncatItems = [];
+  allItems.forEach(o => {
+    const val = scoreMap[String(o.Id)];
+    if (val && val.IsExempt) return;
+    const catId = (o.CategoryId && o.CategoryId !== 0) ? String(o.CategoryId) : null;
+    const graded = !!(val && val.PointsNumerator != null);
+    const pts = graded ? val.PointsNumerator : 0;
+    if (catId != null && catMeta[catId] != null) (rawCatItems[catId] = rawCatItems[catId] || []).push({ o, graded, pts });
+    else uncatItems.push({ o, graded, pts });
+  });
+
+  const buckets = [];
+  Object.entries(rawCatItems).forEach(([catId, items]) => {
+    const meta = catMeta[catId];
+    const regGraded = items.filter(x => !x.o.IsBonus && x.graded);
+    const bonuses = items.filter(x => x.o.IsBonus);
+    let kept = [...regGraded];
+    const drops = Math.min(meta.dropLowest + meta.dropHighest, regGraded.length);
+    if (drops > 0) {
+      const drop = new Set();
+      [...regGraded].sort((a, b) => a.pts - b.pts).slice(0, meta.dropLowest).forEach(x => drop.add(x));
+      [...regGraded].sort((a, b) => b.pts - a.pts).slice(0, meta.dropHighest).forEach(x => drop.add(x));
+      kept = regGraded.filter(x => !drop.has(x));
+    }
+    let curEarned = 0, curMax = 0;
+    kept.forEach(x => { curEarned += x.pts; curMax += x.o.MaxPoints; });
+    bonuses.forEach(x => { if (x.graded) curEarned += x.pts; });
+    buckets.push({ weight: meta.weight, canExceed: meta.canExceed, isBonusOnly: false, hasGrades: curMax > 0, curEarned, curMax });
+  });
+  uncatItems.forEach(({ o, graded, pts }) => {
+    const w = (o.Weight != null) ? parseFloat(o.Weight) : null;
+    if (!w || w <= 0) return;
+    const canExceed = o.CanExceedMaxPoints === true;
+    if (o.IsBonus) buckets.push({ weight: w, canExceed, isBonusOnly: true, hasGrades: graded, maxPossible: o.MaxPoints, curPts: graded ? pts : 0 });
+    else buckets.push({ weight: w, canExceed, isBonusOnly: false, hasGrades: graded, curEarned: pts, curMax: graded ? o.MaxPoints : 0 });
+  });
+  if (!buckets.length) return null;
+
+  let curWeightedSum = 0, gradedW = 0, totalW = 0, curBonusAdd = 0;
+  buckets.forEach(b => {
+    if (b.weight === 0) return;
+    if (b.isBonusOnly) {
+      if (!b.maxPossible || !b.hasGrades) return;
+      const c = (b.curPts / b.maxPossible) * b.weight;
+      curBonusAdd += b.canExceed ? c : Math.min(c, b.weight);
+      return;
+    }
+    totalW += b.weight;
+    if (b.hasGrades && b.curMax > 0) {
+      const c = (b.curEarned / b.curMax) * b.weight;
+      curWeightedSum += b.canExceed ? c : Math.min(c, b.weight);
+      gradedW += b.weight;
+    }
+  });
+  if (gradedW === 0 && curBonusAdd === 0) return null;
+  const catPct = gradedW > 0 ? curWeightedSum / gradedW * 100 : 0;
+  return { pct: clamp1dp(catPct + curBonusAdd, 0, CAP), share: totalW > 0 ? gradedW / totalW : 1 };
+}
+
+async function gradeConfig(ou) {
+  const [objs, cats, setup] = await Promise.all([
+    getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/'),
+    getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/categories/').catch(() => []),
+    getJSON('/d2l/api/le/' + LE() + '/' + ou + '/grades/setup/').catch(() => null)
+  ]);
+  let gradingSystem = 'Points';
+  if (setup && setup.GradingSystem != null) {
+    const gs = setup.GradingSystem;
+    gradingSystem = typeof gs === 'number' ? (['Points', 'Weighted', 'Formula', 'PassFail'][gs] || 'Points') : String(gs);
+  }
+  return { allObjects: objs, categories: cats, gradingSystem, finalCalcObj: objs.find(o => o.GradeType === 'FinalCalculated') || null };
+}
+
+function courseKind(code) {
+  const n = String(code || '').toUpperCase().replace(/[-_\s]/g, '');
+  const su = CONFIG.grade.suCodes.some(p => n.includes(String(p).toUpperCase().replace(/[-_\s]/g, '')));
+  const book = !su && CONFIG.grade.gradebookOnlyPrefixes.some(p => n.startsWith(String(p).toUpperCase().replace(/[-_\s]/g, '')));
+  return su ? 'su' : book ? 'book' : 'normal';
+}
+
+/* ============================ ONE COURSE ============================ */
+const TOOL_NAME_PLAIN = { dropbox:'Dropbox', quiz:'Quiz', discussion:'Discussion' };
+const pastDue = it => { const r = it.due || it.end; return !!(r && +new Date(r) < Date.now() && (!it.start || +new Date(it.start) < Date.now())); };
+const toolUrl = {
+  dropbox:    (ou, id) => ORIGIN + '/d2l/lms/dropbox/admin/mark/folder_submissions_users.d2l?db=' + id + '&ou=' + ou,
+  quiz:       (ou, id) => ORIGIN + '/d2l/lms/quizzing/admin/mark/quiz_mark_users.d2l?qi=' + id + '&ou=' + ou,
+  discussion: (ou, id) => ORIGIN + '/d2l/le/' + ou + '/discussions/topics/' + id + '/View',
+  grade:      (ou, id) => ORIGIN + '/d2l/lms/grades/admin/enter/grade_item_edit.d2l?objectId=' + id + '&ou=' + ou
+};
+const toolListUrl = {
+  dropbox:    ou => ORIGIN + '/d2l/lms/dropbox/admin/folders_manage.d2l?ou=' + ou,
+  quiz:       ou => ORIGIN + '/d2l/lms/quizzing/admin/quizzes_manage.d2l?ou=' + ou,
+  discussion: ou => ORIGIN + '/d2l/le/' + ou + '/discussions/List',
+  grade:      ou => ORIGIN + '/d2l/lms/grades/admin/enter/user_list_view.d2l?ou=' + ou
+};
+const courseUrls = ou => ({
+  home:      ORIGIN + '/d2l/home/' + ou,
+  grades:    ORIGIN + '/d2l/lms/grades/admin/enter/user_list_view.d2l?ou=' + ou,
+  classlist: ORIGIN + '/d2l/lms/classlist/classlist.d2l?ou=' + ou,
+  registers: ORIGIN + '/d2l/lms/attendance/registers/registers_list.d2l?ou=' + ou,
+  register:  id => ORIGIN + '/d2l/lms/attendance/attendance/data_list.d2l?registerId=' + id + '&ou=' + ou
+});
+async function attempt(fn) { try { return await fn(); } catch (e) { return { error: (e && e.message) || String(e) }; } }
+const failed = x => !!(x && x.error && !Array.isArray(x));
+
+/* Which grade items count toward the final grade. Left out: items excluded from the
+   final grade (unless the Department Grades override shows Brightspace still counts
+   them), bonus items, items in a category excluded from the final grade, and in a
+   weighted gradebook any item weighted 0 or sitting in a category weighted 0. Item
+   weights inside a category are only judged when that category weights its items. */
+function countsTowardFinal(gconf) {
+  if (!gconf) return () => new Set();
+  const { allObjects, categories, gradingSystem } = gconf;
+  const weighted = gradingSystem === 'Weighted';
+  const cats = new Map(categories.map(c => [String(c.Id), c]));
+  const catMeta = {};
+  categories.forEach(cat => { if (cat.Weight != null && !cat.ExcludeFromFinalGrade) catMeta[String(cat.Id)] = { weight: parseFloat(cat.Weight), canExceed: cat.CanExceedMax === true, dropLowest: cat.NumberOfLowestToDrop || 0, dropHighest: cat.NumberOfHighestToDrop || 0 }; });
+  const items = allObjects.filter(o => o.GradeType === 'Numeric' && o.MaxPoints > 0 && !o.IsBonus);
+  const w = v => parseFloat(v) || 0;
+  const catUsesItemWeights = new Set(items.filter(o => o.CategoryId && w(o.Weight) > 0).map(o => String(o.CategoryId)));
+  const base = items.filter(o => {
+    const cid = o.CategoryId ? String(o.CategoryId) : null, cat = cid && cats.get(cid);
+    if (cat && cat.ExcludeFromFinalGrade) return false;
+    if (!weighted) return true;
+    if (cat) return w(cat.Weight) > 0 && (!catUsesItemWeights.has(cid) || w(o.Weight) > 0);
+    return w(o.Weight) > 0;
+  });
+  return sm => {
+    const over = weighted ? excludeOverrides(allObjects, sm, catMeta) : new Set();
+    return new Set(base.filter(o => !o.ExcludeFromFinalGradeCalculation || over.has(o.Id)).map(o => String(o.Id)));
+  };
+}
+
+/* users: null = every student, or a Set of student ids (phase 2 reads only the students it needs). */
+async function scanCourse(c, users) {
+  const ou = c.id, U = courseUrls(ou);
+  const res = { c, users: users ? new Set(users) : 'all', faculty: [], students: new Map(), kind: courseKind(c.code), regs: [], items: 0 };
+
+  const [roster, classlist, gconf, folders, quizzes, forums, regPage] = await Promise.all([
+    attempt(async () => { const ro = state.rosters.get(ou) || await getRoster(ou); state.rosters.set(ou, ro); return ro; }),
+    attempt(() => getList('/d2l/api/le/' + LE() + '/' + ou + '/classlist/')),
+    attempt(() => gradeConfig(ou)),
+    attempt(() => getList('/d2l/api/le/' + LE() + '/' + ou + '/dropbox/folders/')),
+    attempt(() => getList('/d2l/api/le/' + LE() + '/' + ou + '/quizzes/')),
+    attempt(() => getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/')),
+    attempt(() => getHTML('/d2l/lms/attendance/registers/registers_list.d2l?ou=' + ou, { ok404:null }))
+  ]);
+  if (failed(roster)) { res.error = 'Couldn\'t read the classlist — ' + roster.error; return res; }
+  res.faculty = roster.faculty.map(f => f.name);
+
+  /* Students (ids from the enrollments roster), with email / Org Defined ID / last access from the classlist. */
+  const cl = failed(classlist) ? [] : classlist;
+  const clById = new Map(cl.map(u => [String(u.Identifier), u]));
+  const laFromApi = cl.length && cl.some(u => 'LastAccessed' in u);
+  const studs = roster.students.filter(s => s.id && (!users || users.has(s.id)));
+  for (const s of studs) {
+    const u = clById.get(s.id) || {};
+    res.students.set(s.id, {
+      id: s.id, name: s.name, first: u.FirstName || '', last: u.LastName || '',
+      email: u.Email || s.email || state.emails.get(s.id) || '', orgId: u.OrgDefinedId || s.orgId || '', username: u.Username || '',
+      lastAccess: laFromApi ? toDate(u.LastAccessed) : undefined,
+      grade: null, missing: [], att: null, act: null
+    });
+  }
+  if (!res.students.size) return res;
+  const S = [...res.students.values()];
+  const nameIdx = new Map();
+  S.forEach(s => nameKeys(s.first, s.last, s.name).forEach(k => { if (!nameIdx.has(k)) nameIdx.set(k, s); }));
+
+  const jobs = [];
+
+  /* 2 — last access: the classlist API when it carries LastAccessed, otherwise the
+     classlist page — read later (phase 3), only if this course has a listed student. */
+  res.nameIdx = nameIdx;
+  res.laPage = !laFromApi;
+
+  /* 1 — current grade per student (also gives exemptions and paper grades for missing work). */
+  const scoreMaps = new Map();
+  if (gconf && !failed(gconf)) {
+    for (const s of S) jobs.push(async () => {
+      try {
+        const vals = await getList('/d2l/api/le/' + LE() + '/' + ou + '/grades/values/' + s.id + '/');
+        const sm = {}; vals.forEach(v => { if (v.GradeObjectIdentifier != null) sm[String(v.GradeObjectIdentifier)] = v; });
+        scoreMaps.set(s.id, sm);
+        s.grade = { g: currentGrade(gconf, sm) };
+      } catch (e) { s.grade = { error: e.message }; }
+    });
+  } else if (failed(gconf)) S.forEach(s => { s.grade = { error: 'Couldn\'t read the gradebook — ' + gconf.error }; });
+
+  /* 3 — missing work. Stage A lists the items; who turned something in (stage B) is
+     read later, and only for items that can count: past due, or not due yet but
+     somebody already has a 0 on it. */
+  const work = [];   // { tool, id, name, due, gradeItemId, done:Set, fetch }
+  if (!failed(folders)) folders.filter(f => !f.IsHidden && Number(f.FolderType || 0) === 0).forEach(f => {
+    const it = { tool:'dropbox', id:String(f.Id), name:String(f.Name || ''), due:f.DueDate, start:f.Availability && f.Availability.StartDate, end:f.Availability && f.Availability.EndDate, gradeItemId: f.GradeItemId ? String(f.GradeItemId) : null, done:new Set() };
+    it.past = pastDue(it);
+    it.fetch = async () => {
+      try {
+        const ents = await getList('/d2l/api/le/' + LE() + '/' + ou + '/dropbox/folders/' + it.id + '/submissions/');
+        ents.forEach(e => { const id = String((e.Entity || {}).EntityId); if ((e.Submissions || []).length) it.done.add(id); });   // a file turned in — a published 0 with nothing submitted is still missing
+      } catch (e) { it.error = e.message; }
+    };
+    work.push(it);
+  });
+  if (!failed(quizzes)) quizzes.filter(q => q.IsActive !== false).forEach(q => {
+    const it = { tool:'quiz', id:String(q.QuizId), name:String(q.Name || ''), due:q.DueDate, start:q.StartDate, end:q.EndDate, gradeItemId: q.GradeItemId ? String(q.GradeItemId) : null, done:new Set() };
+    it.past = pastDue(it);
+    it.fetch = async () => {
+      try { (await getList('/d2l/api/le/' + LE() + '/' + ou + '/quizzes/' + it.id + '/attempts/')).forEach(a => it.done.add(String(a.UserId))); }
+      catch (e) { it.error = e.message; }
+    };
+    work.push(it);
+  });
+  if (!failed(forums)) forums.filter(f => !f.IsHidden).forEach(f => jobs.push(async () => {
+    let topics = [];
+    try { topics = await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/' + f.ForumId + '/topics/'); } catch (e) { return; }
+    topics.filter(t => !t.IsHidden).forEach(t => {
+      const scored = (t.ScoreOutOf != null && Number(t.ScoreOutOf) > 0) || !!t.GradeItemId;
+      if (!scored) return;                               // ungraded topics never count
+      const it = { tool:'discussion', id:String(t.TopicId), name:String(t.Name || ''), due:t.DueDate, start:t.StartDate || t.UnlockStartDate, end:t.EndDate || t.UnlockEndDate, gradeItemId: t.GradeItemId ? String(t.GradeItemId) : null, done:new Set() };
+      it.past = !!t.DueDate && pastDue(it);              // no due date: only a 0 with no post counts
+      it.fetch = async () => {
+        try { (await getList('/d2l/api/le/' + LE() + '/' + ou + '/discussions/forums/' + f.ForumId + '/topics/' + t.TopicId + '/posts/')).forEach(p => { if (!p.IsDeleted) it.done.add(String(p.PostingUserId)); }); }
+        catch (e) { it.error = e.message; }
+      };
+      work.push(it);
+    });
+  }));
+
+  /* 4 — attendance: every register with sessions. */
+  let regInfo = null;
+  if (!failed(regPage) && regPage != null) {
+    regInfo = parseRegisters(new DOMParser().parseFromString(regPage, 'text/html'), regPage);
+  }
+  res.regInfo = regInfo;   // the register pages themselves are read in phase 3
+
+  await mapPool(jobs, fn => fn(), null, 64);   // stage A
+
+  /* Grade items a Dropbox folder, quiz or topic feeds. Topics often link only through the
+     grade item's AssociatedTool, so match those by item id (name breaks a tie). */
+  const gradeObjs = gconf && !failed(gconf) ? gconf.allObjects.filter(o => o.GradeType === 'Numeric' && o.MaxPoints > 0 && !o.IsBonus) : [];
+  const claimed = new Set(work.map(it => it.gradeItemId).filter(Boolean));
+  for (const it of work) {
+    if (it.gradeItemId) continue;
+    const hits = gradeObjs.filter(o => o.AssociatedTool && String(o.AssociatedTool.ToolItemId) === it.id && !claimed.has(String(o.Id)));
+    const pick = hits.find(o => lc(o.Name) === lc(it.name)) || (hits.length === 1 ? hits[0] : null);
+    if (pick) { it.gradeItemId = String(pick.Id); claimed.add(it.gradeItemId); }
+  }
+  for (const it of work) {   // last resort: a grade item with the same name (a manual item kept for a Dropbox folder)
+    if (it.gradeItemId) continue;
+    const hit = gradeObjs.find(o => !claimed.has(String(o.Id)) && lc(o.Name) === lc(it.name));
+    if (hit) { it.gradeItemId = String(hit.Id); claimed.add(it.gradeItemId); }
+  }
+  const linked = new Set(work.map(it => it.gradeItemId).filter(Boolean));
+  const counts = countsTowardFinal(gconf && !failed(gconf) ? gconf : null);   // sm -> Set of grade item ids that count
+  const countingBy = new Map(S.map(s => [s.id, counts(scoreMaps.get(s.id) || {})]));
+  const countsForAnyone = new Set(); countingBy.forEach(set => set.forEach(id => countsForAnyone.add(id)));
+  const zeroIds = new Set();
+  scoreMaps.forEach(sm => Object.values(sm).forEach(v => { if (v && !v.IsExempt && v.PointsNumerator != null && Number(v.PointsNumerator) === 0) zeroIds.add(String(v.GradeObjectIdentifier)); }));
+
+  /* stage B — only items that can end up as missing work */
+  const judged = work.filter(it => it.gradeItemId && countsForAnyone.has(it.gradeItemId) && (it.past || zeroIds.has(it.gradeItemId)));
+  await mapPool(judged.map(it => it.fetch), fn => fn(), null, 64);
+
+  /* ---- per-student results ---- */
+  const now = Date.now();
+  const started = c.start ? (now - +new Date(c.start)) / DAY : Infinity;
+  res.items = judged.filter(it => it.past).length;
+  res.workErrors = judged.filter(it => it.error).map(it => TOOL_NAME_PLAIN[it.tool] + ' "' + it.name + '": ' + it.error);
+  const gradeItems = gradeObjs.map(o => ({ id:String(o.Id), name:String(o.Name || '') }));
+  for (const s of S) {
+    // 2 activity (pending until phase 3 when it comes from the classlist page)
+    s.act = res.laPage ? { na:true, pending:true } : activityOf(s, started, now);
+    // 3 missing
+    const sm = scoreMaps.get(s.id) || {};
+    const counting = countingBy.get(s.id) || new Set();
+    const zero = v => !!(v && !v.IsExempt && v.PointsNumerator != null && Number(v.PointsNumerator) === 0);
+    s.missing = judged.filter(it => {
+      if (it.error) return false;
+      if (!it.gradeItemId || !counting.has(it.gradeItemId)) return false;   // doesn't count toward the final grade
+      const v = it.gradeItemId && sm[it.gradeItemId];
+      if (v && v.IsExempt) return false;
+      if (it.done.has(s.id)) return false;                        // turned something in — a 0 here is a grade, not missed work
+      if (it.past) return !(v && Number(v.PointsNumerator) > 0);  // past due, nothing in, not graded another way
+      return zero(v);                                             // not due yet: only a 0 with nothing turned in
+    }).map(it => ({ tool: it.tool, id: it.id, name: it.name, due: toDate(it.due || it.end), zero: zero(it.gradeItemId && sm[it.gradeItemId]) }));
+    /* A 0 in the gradebook on anything else — third-party / LTI links, in-class, paper, manual entry — is missed work. */
+    gradeItems.forEach(g => { if (!linked.has(g.id) && counting.has(g.id) && zero(sm[g.id])) s.missing.push({ tool:'grade', id:g.id, name:g.name, due:null, zero:true }); });
+    s.missing.sort((a, b) => (a.due || Infinity) - (b.due || Infinity));
+  }
+
+  res.started = started;
+  res.attPages = !!(regInfo && regInfo.registers.some(r => r.sessions > 0 && r.registerId));
+  if (res.attPages) S.forEach(s => { s.att = { na:true, pending:true }; });
+  else attendanceOf(res);   // no register with sessions: nothing to read
+  res.pagesDone = !res.attPages && !res.laPage;
+  return res;
+}
+
+function activityOf(s, started, now) {
+  if (s.lastAccess === undefined) return { na:true };
+  const days = s.lastAccess ? Math.max(0, Math.floor((now - s.lastAccess) / DAY)) : null;
+  return { last: s.lastAccess, days, never: !s.lastAccess, flag: s.lastAccess ? days >= CONFIG.inactiveDays : started >= CONFIG.inactiveDays };
+}
+
+/* Attendance per student, across registers (each register's rows already read). */
+function attendanceOf(res) {
+  const regInfo = res.regInfo, S = [...res.students.values()];
+  if (regInfo) {
+    S.forEach(s => { s.attRegs = []; });
+    for (const r of regInfo.registers) {
+      for (const row of (r.rows || [])) {
+        const s = (row.uid && res.students.get(row.uid)) || res.nameIdx.get(normName(row.name));
+        if (!s) continue;
+        const known = row.marks.filter(m => MARKS.has(m));
+        const earned = known.reduce((t, m) => t + MARKS.get(m), 0);
+        const per = { reg: r, sessions: known.length, pct: known.length ? earned / known.length : row.pct, concern: r.concern != null ? r.concern : CONFIG.attendance.defaultConcern, absences: known.filter(m => MARKS.get(m) === 0).length };
+        per.flag = per.pct != null && per.sessions >= CONFIG.attendance.minSessions && per.pct < per.concern;
+        s.attRegs.push(per);
+      }
+    }
+  }
+  for (const s of S) {
+    if (!regInfo) { s.att = { na:true, why:'unread' }; continue; }
+    const regs = s.attRegs || [];
+    if (!regs.length) { s.att = { na:true, why: regInfo.registers.some(r => r.error) ? 'unread' : regInfo.registers.length ? 'nomarks' : 'noreg' }; continue; }
+    const marked = regs.reduce((t, x) => t + x.sessions, 0);
+    const pct = marked ? regs.reduce((t, x) => t + (x.pct || 0) * x.sessions, 0) / marked : regs[0].pct;
+    const worst = regs.find(x => x.flag) || regs[0];
+    s.att = { pct, sessions: marked, absences: regs.reduce((t, x) => t + x.absences, 0), concern: worst.concern, regId: worst.reg.registerId, flag: regs.some(x => x.flag), na: pct == null && !marked, why:'nomarks' };
+  }
+}
+
+/* Phase 3: the Brightspace pages (attendance grids; the classlist when the API has no
+   last access). Full page loads, so only for courses with a student who will be listed. */
+async function readPages(res) {
+  const ou = res.c.id, jobs = [];
+  if (res.laPage) jobs.push(async () => {
+    try {
+      const need = [...res.students.values()];
+      const ro = state.rosters.get(ou);
+      const rows = await readAllPages('/d2l/lms/classlist/classlist.d2l?ou=' + ou, parseClasslistRows,
+        rs => { const got = new Set(rs.map(r => res.nameIdx.get(normName(r.name))).filter(Boolean)); return need.every(s => got.has(s)); },
+        ro ? ro.students.length + ro.faculty.length : 0);
+      if (rows && rows.length && rows[0].hasLast) rows.forEach(r => { const s = res.nameIdx.get(normName(r.name)); if (s) s.lastAccess = r.last; });
+    } catch (e) { dbg('classlist page failed', ou, e.message); }
+    const now = Date.now();
+    res.students.forEach(s => { s.act = activityOf(s, res.started, now); });
+  });
+  if (res.attPages) res.regInfo.registers.filter(r => r.sessions > 0 && r.registerId).forEach(r => jobs.push(async () => {
+    const need = [...res.students.values()];
+    const enough = rs => { const got = new Set(rs.map(x => (x.uid && res.students.get(x.uid)) || res.nameIdx.get(normName(x.name))).filter(Boolean)); return need.every(s => got.has(s)); };
+    const ro = state.rosters.get(ou);
+    try { r.rows = await readAllPages('/d2l/lms/attendance/attendance/data_list.d2l?registerId=' + r.registerId + '&ou=' + ou, parseAttendanceGrid, enough, ro ? ro.students.length : 0) || []; }
+    catch (e) { r.error = e.message; }
+  }));
+  await Promise.all(jobs.map(fn => fn()));
+  if (res.attPages) attendanceOf(res);
+  res.pagesDone = true;
+}
+
+/* ============================ FLAGS + SCORE ============================ */
+function gradeLevel(c, s) {
+  const k = courseKind(c.code);
+  if (k === 'book') return { level:'book' };
+  if (!s.grade) return { level:'none' };
+  if (s.grade.error) return { level:'err', error: s.grade.error };
+  const g = s.grade.g;
+  if (!g) return { level:'none' };
+  const fail = k === 'su' ? CONFIG.grade.suFailing : CONFIG.grade.failing;
+  const risk = k === 'su' ? CONFIG.grade.suAtRisk  : CONFIG.grade.atRisk;
+  if (g.share < CONFIG.grade.minGradedShare) return { level:'early', pct:g.pct, share:g.share };
+  return { level: g.pct < fail ? 'fail' : g.pct < risk ? 'risk' : 'ok', pct:g.pct, share:g.share, fail, risk };
+}
+function flagsFor(c, s) {
+  const g = gradeLevel(c, s);
+  const W = CONFIG.weights;
+  const f = {
+    g,
+    grade:      g.level === 'fail' || g.level === 'risk',
+    missing:    s.missing.length >= CONFIG.missingMin,
+    attendance: !!(s.att && s.att.flag),
+    inactive:   !!(s.act && s.act.flag)
+  };
+  const parts = [];
+  if (f.grade) parts.push(['Grade ' + g.pct + '%', g.level === 'fail' ? W.grade : W.grade * 0.75]);
+  if (f.missing) parts.push([s.missing.length + ' missing', W.missing * Math.min(1.5, 1 + 0.25 * (s.missing.length - CONFIG.missingMin))]);
+  if (f.attendance) parts.push(['Attendance ' + Math.round(s.att.pct) + '%', W.attendance]);
+  if (f.inactive) parts.push([s.act.never ? 'Never accessed' : s.act.days + ' days since access', W.inactive * (s.act.never ? 1.25 : 1)]);
+  f.parts = parts;
+  f.score = parts.reduce((t, p) => t + p[1], 0);
+  f.any = parts.length > 0;
+  return f;
+}
+
+/* ============================ THE SCAN ============================ */
+function courseById(id) { return (state.mine || []).find(c => c.id === id) || state.courseInfo.get(id) || null; }
+
+async function runScan(refetch) {
+  if (state.running) return;
+  if (P.fac.picked.size) { $('runHint').textContent = 'Matching courses to faculty…'; await ensureRosters(facultyScope()); }
+  const scope = targetCourses();
+  if (!scope.length) return;
+  clearBanners();
+  if (refetch) { state.results.clear(); state.userCourses.clear(); state.rosters.clear(); rosterFail.clear(); }
+  state.scope = scope.map(c => c.id);
+  state.open.clear();
+  state.noPhase2 = '';
+
+  /* Phase 1 — every student in every course in the filter. */
+  const need1 = scope.filter(c => { const r = state.results.get(c.id); return !r || r.users !== 'all'; });
+  startRun('Reading students in ' + scope.length + ' course' + (scope.length === 1 ? '' : 's') + '…', need1.length);
+  $('resCard').hidden = false;
+  renderResults();
+  await mapPool(need1, async c => {
+    try { state.results.set(c.id, await scanCourse(c, null)); }
+    catch (e) { state.results.set(c.id, { c, users:'all', students:new Map(), faculty:[], error:e.message }); }
+    bump(); liveRender();
+  }, () => state.cancelled, CONFIG.maxConcurrency * 2);
+
+  /* Phase 2 — the same students' other current courses. */
+  if (!state.cancelled && $('otherCourses').checked) await phase2(scope);
+
+  /* Phase 3 — attendance and classlist pages, only where a listed student is enrolled. */
+  if (!state.cancelled) {
+    buildStudents();
+    const want = new Set(state.students.filter(st => CONFIG.onlyGradeFlagged ? listed(st) : true).map(st => st.id));
+    const need = [...state.results.values()].filter(r => !r.pagesDone && r.students && [...r.students.keys()].some(id => want.has(id)));
+    if (need.length) {
+      setPhase('Reading attendance' + (need.some(r => r.laPage) ? ' and classlist' : '') + ' pages…', need.length);
+      await mapPool(need, async r => { await readPages(r); bump(); liveRender(); }, () => state.cancelled, CONFIG.maxFrames * 2);
+    }
+  }
+
+  finish(state.cancelled ? 'Stopped early — showing what was read.' : null);
+}
+
+async function phase2(scope) {
+  const ids = new Set();
+  scope.forEach(c => { const r = state.results.get(c.id); if (r) r.students.forEach((s, id) => ids.add(id)); });
+  const needUsers = [...ids].filter(id => !state.userCourses.has(id));
+  if (needUsers.length) {
+    setPhase('Finding each student\'s other current courses that you have access to…', needUsers.length);
+    let denied = 0;
+    await mapPool(needUsers, async uid => {
+      if (denied > 3) { bump(); return; }
+      try {
+        const list = await getList('/d2l/api/lp/' + LP() + '/enrollments/users/' + uid + '/orgUnits/?orgUnitTypeId=' + CONFIG.courseOfferingTypeId);
+        state.userCourses.set(uid, new Set(list.filter(x => !x.Role || ROLE_STU.has(lc(x.Role.Name))).map(x => String((x.OrgUnit || {}).Id))));
+      } catch (e) { if (e.status === 403 || e.status === 401) denied++; dbg('user enrollments failed', uid, e.message); }
+      bump();
+    }, () => state.cancelled, CONFIG.maxConcurrency);
+    if (denied > 3) { state.noPhase2 = 'Your role can\'t look up which other courses these students are in, so only the courses in the filter are shown.'; return; }
+  }
+  if (state.cancelled) return;
+
+  /* Which courses, and which of these students each one needs. */
+  const want = new Map();   // course id -> Set(uid)
+  ids.forEach(uid => (state.userCourses.get(uid) || new Set()).forEach(cid => {
+    if (state.scope.includes(cid)) return;
+    if (!want.has(cid)) want.set(cid, new Set());
+    want.get(cid).add(uid);
+  }));
+  const unknown = [...want.keys()].filter(id => !courseById(id));
+  if (unknown.length) {
+    setPhase('Reading course details…', unknown.length);
+    await mapPool(unknown, async id => {
+      try { const co = await getJSON('/d2l/api/lp/' + LP() + '/courses/' + id, { ok404:null }); if (co) state.courseInfo.set(id, Object.assign(courseRec(co), { active: co.IsActive !== false })); }
+      catch (e) { dbg('course read failed', id, e.message); }
+      bump();
+    }, () => state.cancelled, CONFIG.maxConcurrency);
+  }
+  const jobs = [];
+  want.forEach((uids, id) => {
+    const c = courseById(id);
+    if (!c || c.active === false || !isCurrent(c) || excludedTerm(c)) return;   // Training / Master courses don't count
+    const prev = state.results.get(id);
+    if (prev && (prev.users === 'all' || [...uids].every(u => prev.users.has(u)))) return;
+    const all = new Set(uids); if (prev && prev.users !== 'all') prev.users.forEach(u => all.add(u));
+    jobs.push({ c, users: all });
+  });
+  if (!jobs.length || state.cancelled) return;
+  setPhase('Reading their other courses…', jobs.length);
+  await mapPool(jobs, async j => {
+    try { state.results.set(j.c.id, await scanCourse(j.c, j.users)); }
+    catch (e) { dbg('course scan failed', j.c.id, e.message); }
+    bump(); liveRender();
+  }, () => state.cancelled, CONFIG.maxConcurrency);
+}
+
+/* One record per student: every current course they're in that was read. */
+function buildStudents() {
+  const scopeSet = new Set(state.scope);
+  const inScope = new Set();
+  scopeSet.forEach(id => { const r = state.results.get(id); if (r) r.students.forEach((s, uid) => inScope.add(uid)); });
+  const map = new Map();
+  for (const [cid, r] of state.results) {
+    const allowed = scopeSet.has(cid) ? null : (uid => { const set = state.userCourses.get(uid); return set ? set.has(cid) : false; });
+    if (!scopeSet.has(cid) && !$('otherCourses').checked) continue;
+    for (const [uid, s] of r.students) {
+      if (!inScope.has(uid) || (allowed && !allowed(uid))) continue;
+      if (!map.has(uid)) map.set(uid, { id:uid, name:s.name, email:'', orgId:'', rows:[] });
+      const st = map.get(uid);
+      if (!st.email) st.email = s.email || state.emails.get(uid) || '';
+      if (!st.orgId && s.orgId) st.orgId = s.orgId;
+      if (s.first && s.last) st.sort = (s.last + ', ' + s.first);
+      st.rows.push({ r, s, inScope: scopeSet.has(cid), f: flagsFor(r.c, s) });
+    }
+  }
+  const out = [...map.values()];
+  out.forEach(st => {
+    st.rows.sort((a, b) => (b.inScope - a.inScope) || (b.f.score - a.f.score) || a.r.c.name.localeCompare(b.r.c.name));
+    st.score = Math.round(st.rows.reduce((t, x) => t + x.f.score, 0) * 100) / 100;
+    st.has = { grade:false, missing:false, attendance:false, inactive:false };
+    st.rows.forEach(x => ['grade', 'missing', 'attendance', 'inactive'].forEach(k => { if (x.f[k]) st.has[k] = true; }));
+    st.types = Object.values(st.has).filter(Boolean).length;
+    st.flags = st.rows.reduce((t, x) => t + x.f.parts.length, 0);
+    const low = st.rows.filter(x => x.f.grade).map(x => x.f.g.pct);
+    st.lowGrade = low.length ? Math.min(...low) : Infinity;   // lowest flagged grade sorts first
+  });
+  out.sort((a, b) => (a.lowGrade - b.lowGrade) || (b.score - a.score) || (b.types - a.types) || String(a.sort || a.name).localeCompare(String(b.sort || b.name)));
+  state.students = out;
+}
+
+/* tooltip */
+/* tooltip */
+(function tips() {
+  const tip = $('tip');
+  document.addEventListener('mouseover', e => {
+    const g = e.target.closest && e.target.closest('[data-tip]');
+    if (!g) { tip.style.display = 'none'; return; }
+    tip.innerHTML = g.getAttribute('data-tip');
+    tip.style.display = 'block';
+  });
+  document.addEventListener('focusin', e => {
+    const g = e.target.closest && e.target.closest('[data-tip]');
+    if (!g) { tip.style.display = 'none'; return; }
+    tip.innerHTML = g.getAttribute('data-tip');
+    tip.style.display = 'block';
+    const b = g.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(b.left, window.innerWidth - w - 8)) + 'px';
+    tip.style.top = (b.bottom + h + 8 > window.innerHeight ? b.top - h - 6 : b.bottom + 6) + 'px';
+  });
+  document.addEventListener('focusout', () => { tip.style.display = 'none'; });
+  document.addEventListener('mousemove', e => {
+    if (tip.style.display !== 'block') return;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let l = e.clientX + 14, t = e.clientY + 14;
+    if (l + w > window.innerWidth - 8) l = e.clientX - w - 14;
+    if (t + h > window.innerHeight - 8) t = e.clientY - h - 14;
+    tip.style.left = l + 'px'; tip.style.top = t + 'px';
+  });
+})();
+
+function stamp() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ---- minimal XLSX writer (store-only zip, no dependencies) ---- */
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder();
+  const u16 = n => [n & 255, (n >>> 8) & 255];
+  const u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+  const bytes = arr => new Uint8Array(arr);
+  const join = list => { const out = new Uint8Array(list.reduce((n, c) => n + c.length, 0)); let p = 0; for (const c of list) { out.set(c, p); p += c.length; } return out; };
+  const local = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const nameBytes = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+    const head = bytes([].concat(u32(0x04034b50), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0)));
+    local.push(head, nameBytes, data);
+    central.push(bytes([].concat(u32(0x02014b50), u16(20), u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(offset))), nameBytes);
+    offset += head.length + nameBytes.length + data.length;
+  }
+  const cd = join(central);
+  const end = bytes([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cd.length), u32(offset), u16(0)));
+  return join([join(local), cd, end]);
+}
+const xesc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+function colRef(i) { let s = ''; i += 1; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function sheetXml(header, rows) {
+  const line = (cells, rowNum) => '<row r="' + rowNum + '">' + cells.map((v, i) => {
+    const ref = colRef(i) + rowNum;
+    if (typeof v === 'number' && Number.isFinite(v)) return '<c r="' + ref + '"><v>' + v + '</v></c>';
+    return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(v) + '</t></is></c>';
+  }).join('') + '</row>';
+  const body = [line(header, 1)].concat(rows.map((r, i) => line(r, i + 2))).join('');
+  const cols = '<cols>' + header.map((h, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.min(46, Math.max(11, String(h).length + 4)) + '"/>').join('') + '</cols>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + cols + '<sheetData>' + body + '</sheetData></worksheet>';
+}
+
+/* ------------------------------ UI PLUMBING ------------------------------ */
+function setBanner(kind, title, html) {
+  const d = document.createElement('div');
+  d.className = 'banner ' + kind;
+  d.innerHTML = '<b>' + esc(title) + '</b>' + (html || '');
+  $('banners').appendChild(d);
+}
+function clearBanners() { $('banners').innerHTML = ''; }
+
+let lastTick = 0;
+function setScan(msg) { $('scanMsg').textContent = msg; tick(true); }
+function note(msg) { if (state.running) $('scanMsg').textContent = msg; }
+function bump() { state.stats.done++; tick(false); }
+function tick(force) {
+  const now = Date.now();
+  if (!force && now - lastTick < 120) return;
+  lastTick = now;
+  const s = state.stats;
+  if (s.total) $('scanCount').innerHTML = '<b>' + s.done.toLocaleString() + '</b> / ' + s.total.toLocaleString();
+  $('scanBar').style.width = s.total ? Math.round((s.done / s.total) * 100) + '%' : '0%';
+  const elapsed = (now - state.t0) / 1000;
+  const rate = elapsed > 0.5 ? s.done / elapsed : 0;
+  const left = Math.max(0, s.total - s.done);
+  const bits = [];
+  if (rate > 0) bits.push(rate.toFixed(1) + ' /sec');
+  if (rate > 0.2 && left) bits.push('about ' + fmtSecs(left / rate) + ' left');
+  $('scanRate').textContent = bits.join(' · ');
+  $('scanCalls').textContent = net.calls.toLocaleString() + ' requests · ' + net.n + ' at a time' + (net.pages || frames.active ? ' · ' + net.pages + ' hidden pages' + (frames.active ? ' (' + frames.active + ' reading, ' + frames.q.length + ' waiting)' : '') : '');
+}
+
+/* ============================== RUN PLUMBING ============================== */
+function startRun(msg, total) {
+  state.running = true; state.cancelled = false;
+  state.stats.total = total; state.stats.done = 0;
+  state.t0 = state.scanT0 = Date.now(); net.calls = 0; net.peak = 0; net.pages = 0; net.pageMs = 0; net.retries = 0; net.cuts = 0; net.wall = 0; net.coolUntil = 0;
+  net.n = Number($('speed').value) || CONFIG.concurrency; net.gate = 0; net.streak = 0;
+  $('runBtn').disabled = true; $('refetchBtn').hidden = true;
+  $('cancelBtn').hidden = false; $('progCard').hidden = false;
+  setScan(msg);
+}
+function setPhase(msg, total) { state.stats.total = total; state.stats.done = 0; state.t0 = Date.now(); setScan(msg); }
+function finish(msg) {
+  state.running = false;
+  $('cancelBtn').hidden = true; $('progCard').hidden = true;
+  $('refetchBtn').hidden = !state.scope.length;
+  const secs = Math.max(1, Math.round((Date.now() - state.scanT0) / 1000));
+  $('footRight').textContent = state.results.size.toLocaleString() + ' courses read · ' + net.calls.toLocaleString() + ' requests · ' + fmtSecs(secs) + ' · peak ' + net.peak + ' at a time' + (net.cuts ? ' · eased off ' + net.cuts + '×' : '') + (net.pages ? ' · ' + net.pages + ' hidden pages, avg ' + (net.pageMs / net.pages / 1000).toFixed(1) + 's' + (net.retries ? ', ' + net.retries + ' re-read' : '') : '');
+  if (msg) setBanner('info', msg, '');
+  if (state.noPhase2) setBanner('warn', 'Other courses not included', esc(state.noPhase2));
+  const bad = state.scope.map(id => state.results.get(id)).filter(r => r && r.error);
+  if (bad.length) setBanner('warn', bad.length + ' course' + (bad.length === 1 ? '' : 's') + ' couldn\'t be read', bad.slice(0, 8).map(r => esc(r.c.name)).join(' · ') + (bad.length > 8 ? ' …' : ''));
+  cascade();
+  renderResults();
+  fillEmails();
+}
+
+/* Email isn't always on the classlist or enrollments (privacy settings), so look up
+   the profile email for each listed student still missing one — once per student. */
+async function fillEmails() {
+  const need = state.students.filter(st => listed(st) && !st.email && !state.emailTried.has(st.id));
+  if (!need.length) return;
+  need.forEach(st => state.emailTried.add(st.id));
+  let found = 0;
+  await mapPool(need, async st => {
+    try {
+      const u = await getJSON('/d2l/api/lp/' + LP() + '/users/' + st.id, { ok404:null });
+      const e = u && (u.ExternalEmail || u.Email || '');
+      if (e) { state.emails.set(st.id, String(e).trim()); found++; }
+    } catch (e) { dbg('user email lookup failed', st.id, e.message); }
+  }, null, CONFIG.maxConcurrency);
+  if (found && !state.running) renderResults();
+}
+let liveT = 0;
+function liveRender() {
+  if (liveT) return;
+  liveT = setTimeout(() => { liveT = 0; if (state.running) renderResults(); }, 1500);
+}
+
+/* ============================== RENDERING ============================== */
+const KEYS = ['grade', 'missing', 'attendance', 'inactive'];
+const KEY_LABEL = { grade:'Grade', missing:'Missing work', attendance:'Attendance', inactive:'Last access' };
+const MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>';
+const TOOL_ICON = {
+  dropbox: '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M13.85 3.15l-2.99-3A.507.507 0 0 0 10.5 0H5.4A1.417 1.417 0 0 0 4 1.43v11.14A1.417 1.417 0 0 0 5.4 14h7.2a1.417 1.417 0 0 0 1.4-1.43V3.5a.47.47 0 0 0-.15-.35z"/></svg>',
+  quiz: '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M14.6 0H3.4A1.417 1.417 0 0 0 2 1.43v15.14A1.417 1.417 0 0 0 3.4 18h11.2a1.417 1.417 0 0 0 1.4-1.43V1.43A1.417 1.417 0 0 0 14.6 0z"/></svg>',
+  discussion: '<svg viewBox="0 0 18 18" aria-hidden="true"><path fill="currentColor" d="M16 0H8a2 2 0 0 0-2 2v2h4a4 4 0 0 1 4 4v1h2a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2zM10 6H2a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2v2a1 1 0 0 0 1.7.7L6 15h4a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z"/></svg>'
+};
+TOOL_ICON.grade = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>';
+const TOOL_NAME = { dropbox:'Dropbox', quiz:'Quiz', discussion:'Discussion', grade:'Grade item' };
+const CARET = '<span class="caret" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></span>';
+const pct1 = v => (Math.round(v * 10) / 10) + '%';
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+function renderResults() {
+  if (!state.scope.length) return;
+  buildStudents();
+  $('resCard').hidden = false;
+  renderCats();
+  renderList();
+}
+
+const listed = st => st.flags > 0 && (!CONFIG.onlyGradeFlagged || st.has.grade);
+function counts() {
+  const s = state.students.filter(listed);
+  return {
+    checked: state.students.length,
+    all: s.length,
+    grade: s.filter(x => x.has.grade).length,
+    missing: s.filter(x => x.has.missing).length,
+    attendance: s.filter(x => x.has.attendance).length,
+    inactive: s.filter(x => x.has.inactive).length,
+    multi: s.filter(x => x.types >= 2).length
+  };
+}
+function renderCats() {
+  const c = counts(), W = CONFIG.weights;
+  const defs = [
+    { k:'all',        n:c.all,        label: CONFIG.onlyGradeFlagged ? 'Below the grade cutoff' : 'Flagged students', cls:'red' },
+    { k:'multi',      n:c.multi,      label:'2+ kinds of flag', cls:'red' },
+    CONFIG.onlyGradeFlagged ? null : { k:'grade', n:c.grade, label:'Grade', cls:'orange' },
+    { k:'missing',    n:c.missing,    label:'Missing work',     cls:'orange' },
+    { k:'attendance', n:c.attendance, label:'Attendance',       cls:'orange' },
+    { k:'inactive',   n:c.inactive,   label:'Last access',      cls:'orange' }
+  ];
+  $('cats').innerHTML = defs.filter(Boolean).map(d =>
+    '<button type="button" class="cat ' + d.cls + '" data-k="' + d.k + '" aria-pressed="' + (state.filter === d.k) + '">' +
+      '<span class="n">' + d.n.toLocaleString() + '</span><span class="k">' + d.label + '</span>' + (d.w ? '<span class="w">' + d.w + '</span>' : '') +
+    '</button>').join('');
+  [...$('cats').querySelectorAll('.cat')].forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    state.filter = (state.filter === k && k !== 'all') ? 'all' : k;
+    renderCats(); renderList();
+  });
+  const sc = state.scope.length, rd = state.scope.filter(id => state.results.has(id)).length;
+  const others = [...state.results.keys()].filter(id => !state.scope.includes(id)).length;
+  $('skipNote').textContent = c.checked.toLocaleString() + ' students checked · ' + rd + ' of ' + plural(sc, 'course') + ' in the filter' + (others && $('otherCourses').checked ? ' · ' + plural(others, 'other course') : '');
+}
+
+function visibleStudents() {
+  const q = state.search.trim().toLowerCase();
+  return state.students.filter(st => {
+    if (!listed(st)) return false;
+    if (state.filter === 'multi' && st.types < 2) return false;
+    if (KEYS.includes(state.filter) && !st.has[state.filter]) return false;
+    if (q) {
+      const hay = (st.name + ' ' + st.email + ' ' + st.orgId + ' ' + st.rows.map(x => x.r.c.name + ' ' + x.r.c.code + ' ' + x.r.faculty.join(' ')).join(' ')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderList() {
+  const list = visibleStudents();
+  $('emptyRow').hidden = list.length > 0;
+  $('emptyRow').textContent = state.students.length && !state.students.some(listed) ? (state.running ? 'No flags yet — still reading…' : CONFIG.onlyGradeFlagged ? 'No student is below the grade cutoff.' : 'No student has a flag.') : 'Nothing matches that filter.';
+  $('filterNote').textContent = state.filter === 'all' ? '' : 'Showing ' + (state.filter === 'multi' ? 'students with 2+ kinds of flag' : KEY_LABEL[state.filter].toLowerCase() + ' flags') + ' — click the tile again to clear.';
+  $('students').innerHTML = list.map(st => '<div class="stu' + (state.open.has(st.id) ? ' open' : '') + '" data-id="' + esc(st.id) + '">' + studentRow(st) + (state.open.has(st.id) ? '<div class="sbody">' + studentBody(st) + '</div>' : '') + '</div>').join('');
+}
+function paintStudent(id) {
+  const node = document.querySelector('.stu[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+  const st = state.students.find(x => x.id === id);
+  if (!node || !st) return;
+  node.classList.toggle('open', state.open.has(id));
+  node.innerHTML = studentRow(st) + (state.open.has(id) ? '<div class="sbody">' + studentBody(st) + '</div>' : '');
+}
+
+function mailto(st) { return st.email ? 'mailto:' + encodeURIComponent(st.email).replace(/%40/g, '@') + '?subject=' + encodeURIComponent('Checking in on your courses') : ''; }
+
+function studentRow(st) {
+  const flagged = k => st.rows.filter(x => x.f[k]);
+  const multi = n => n > 1 ? '<div class="multi">in ' + n + ' courses</div>' : '';
+  // worst value per flag type
+  const g = flagged('grade'), m = flagged('missing'), a = flagged('attendance'), i = flagged('inactive');
+  const gCell = g.length ? (() => { const w = g.reduce((x, y) => y.f.g.pct < x.f.g.pct ? y : x); return '<span class="badge ' + (w.f.g.level === 'fail' ? 'red' : 'orange') + '">' + pct1(w.f.g.pct) + '</span>' + multi(g.length); })() : '<span class="ok">—</span>';
+  const mN = m.reduce((t, x) => t + x.s.missing.length, 0);
+  const mCell = m.length ? '<span class="badge red">' + mN + '</span>' + multi(m.length) : '<span class="ok">—</span>';
+  const aCell = a.length ? (() => { const w = a.reduce((x, y) => y.s.att.pct < x.s.att.pct ? y : x); return '<span class="badge red">' + Math.round(w.s.att.pct) + '%</span>' + multi(a.length); })() : '<span class="ok">—</span>';
+  const iCell = i.length ? (() => { const nev = i.some(x => x.s.act.never); const d = Math.max(...i.filter(x => !x.s.act.never).map(x => x.s.act.days), 0); return '<span class="badge red">' + (nev ? 'Never' : d + 'd') + '</span>' + multi(i.length); })() : '<span class="ok">—</span>';
+  /* rows are ordered by lowest grade, then the weighted risk score; the score itself isn't shown */
+  return '<div class="grid crow" role="button" tabindex="0" aria-expanded="' + state.open.has(st.id) + '" data-act="stu">' +
+    '<div>' + CARET + '</div>' +
+    '<div><div class="sname">' + (st.email ? '<a href="' + esc(mailto(st)) + '" target="_blank" rel="noopener" title="Email ' + esc(st.name) + '">' + esc(st.name) + MAIL + '</a>' : esc(st.name)) + '</div>' +
+      '<div class="smeta">' + esc(st.orgId || '') + (st.orgId && st.email ? ' · ' : '') + (st.email ? '<a class="mail" href="' + esc(mailto(st)) + '" target="_blank" rel="noopener" title="Email ' + esc(st.name) + '">' + esc(st.email) + '</a>' : (st.orgId ? '' : 'No email on file')) + '</div></div>' +
+    '<div class="r"><span class="cnum">' + st.rows.length + '</span></div>' +
+    '<div class="r cellv">' + gCell + '</div>' +
+    '<div class="r cellv">' + mCell + '</div>' +
+    '<div class="r cellv">' + aCell + '</div>' +
+    '<div class="r cellv">' + iCell + '</div>' +
+  '</div>';
+}
+
+function studentBody(st) {
+  let html = '<div class="ctbl-wrap"><table class="ctbl"><colgroup><col><col style="width:150px"><col style="width:128px"><col style="width:196px"><col style="width:128px"><col style="width:120px"></colgroup>' +
+    '<thead><tr><th>Course</th><th>Instructor</th><th>Grade</th><th>Missing work</th><th>Attendance</th><th>Last access</th></tr></thead><tbody>';
+  for (const x of st.rows) {
+    const c = x.r.c, U = courseUrls(c.id);
+    html += '<tr' + (x.f.any ? ' class="flagrow"' : '') + '>' +
+      '<td class="cn" title="' + esc(c.name) + '"><a href="' + esc(U.home) + '" target="_blank" rel="noopener">' + esc(c.name) + '</a>' + (x.inScope ? '' : '<span class="tag" title="Not in the filter — one of the student\'s other current courses that you have access to">Other</span>') +
+        '<small>' + esc(c.code || '—') + ' · ' + esc(c.deptName) + '</small></td>' +
+      '<td title="' + esc(x.r.faculty.join(', ')) + '">' + (x.r.faculty.length ? esc(x.r.faculty.join('; ')) : '<span class="never">No faculty</span>') + '</td>' +
+      '<td>' + gradeCell(x, U) + '</td>' +
+      '<td>' + missingCell(x, c.id) + '</td>' +
+      '<td>' + attCell(x, U) + '</td>' +
+      '<td>' + actCell(x, U) + '</td>' +
+    '</tr>';
+  }
+  html += '</tbody></table></div>';
+  return html;
+}
+
+const link = (href, cls, inner, title) => '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + inner + '</a>';
+function gradeCell(x, U) {
+  const g = x.f.g;
+  switch (g.level) {
+    case 'fail': return link(U.grades, 'badge red', pct1(g.pct), 'Failing (below ' + g.fail + '%) — ' + Math.round(g.share * 100) + '% of the course graded') + '<span class="sub2">' + Math.round(g.share * 100) + '% graded</span>';
+    case 'risk': return link(U.grades, 'badge orange', pct1(g.pct), 'Below ' + g.risk + '% — ' + Math.round(g.share * 100) + '% of the course graded') + '<span class="sub2">' + Math.round(g.share * 100) + '% graded</span>';
+    case 'ok':   return link(U.grades, 'badge green', pct1(g.pct), Math.round(g.share * 100) + '% of the course graded');
+    case 'early':return link(U.grades, 'badge none', pct1(g.pct), 'Only ' + Math.round(g.share * 100) + '% of the course graded — not flagged yet') + '<span class="sub2">too early</span>';
+    case 'book': return link(U.grades, 'badge none', 'Gradebook', 'Grades aren\'t calculated for this program — open the gradebook');
+    case 'err':  return '<span class="err" title="' + esc(g.error) + '">!</span>';
+    default:     return link(U.grades, 'badge none', 'No grades', 'Nothing graded yet');
+  }
+}
+function missingCell(x, ou) {
+  const items = x.s.missing;
+  const r = x.r, errs = r.workErrors || [];
+  const warn = errs.length ? ' <span class="err" title="' + esc(errs.length + ' item' + (errs.length === 1 ? '' : 's') + ' couldn\'t be read: ' + errs.join(' · ')) + '">!</span>' : '';
+  if (!items.length) return '<span class="ok">None</span>' + warn + '<span class="sub2">' + plural(r.items || 0, 'past-due item') + ' checked</span>';
+  const by = {};
+  items.forEach(it => (by[it.tool] = by[it.tool] || []).push(it));
+  const red = x.f.missing ? ' red' : '';
+  return '<div class="chips">' + Object.keys(by).map(t => {
+    const list = by[t];
+    const href = list.length === 1 ? toolUrl[t](ou, list[0].id) : toolListUrl[t](ou);
+    const tip = '<b>' + TOOL_NAME[t] + ' — ' + list.length + ' missing</b>' + list.map(it => '<br>' + esc(it.name) + (it.zero ? ' <span class=d>· graded 0</span>' : '') + (it.due ? ' <span class=d>· due ' + fmtD(it.due) + '</span>' : '')).join('');
+    return '<a class="chip' + red + ' has-tip" href="' + esc(href) + '" target="_blank" rel="noopener" data-tip="' + esc(tip) + '">' + TOOL_ICON[t] + list.length + ' ' + TOOL_NAME[t] + '</a>';
+  }).join('') + '</div>';
+}
+function attCell(x, U) {
+  const a = x.s.att;
+  if (!a || a.na) {
+    const why = !a ? 'Not read' : a.why === 'noreg' ? 'No register' : a.why === 'unread' ? 'Couldn\'t read' : 'Not taken yet';
+    return link(U.registers, 'badge none', why, 'Open the Attendance tool');
+  }
+  const tip = Math.round(a.pct) + '% over ' + plural(a.sessions, 'marked session') + ' · ' + plural(a.absences, 'absence') + ' · cause for concern below ' + a.concern + '%';
+  const cls = a.flag ? 'red' : a.sessions < CONFIG.attendance.minSessions ? 'none' : 'green';
+  return link(a.regId ? U.register(a.regId) : U.registers, 'badge ' + cls, Math.round(a.pct) + '%', tip) + '<span class="sub2">' + plural(a.absences, 'absence') + '</span>';
+}
+function actCell(x, U) {
+  const a = x.s.act;
+  if (!a || a.na) return link(U.classlist, 'badge none', 'Unknown', 'Last access couldn\'t be read');
+  if (a.never) return link(U.classlist, 'badge ' + (a.flag ? 'red' : 'none'), 'Never', 'Hasn\'t opened the course');
+  const cls = a.flag ? 'red' : a.days >= Math.ceil(CONFIG.inactiveDays / 2) ? 'yellow' : 'green';
+  return link(U.classlist, 'badge ' + cls, a.days + 'd', 'Last accessed ' + fmtDT(a.last)) + '<span class="sub2">' + fmtD(a.last) + '</span>';
+}
+
+/* ------------------------------- EXPORTS ------------------------------- */
+function exportRows() {
+  const students = [], courses = [];
+  for (const st of visibleStudents()) {
+    students.push({
+      Student: st.name, OrgDefinedId: st.orgId, Email: st.email,
+      GradeFlag: st.has.grade ? 'Yes' : '', MissingWorkFlag: st.has.missing ? 'Yes' : '', AttendanceFlag: st.has.attendance ? 'Yes' : '', InactiveFlag: st.has.inactive ? 'Yes' : '',
+      FlaggedCourses: st.rows.filter(x => x.f.any).length, CurrentCourses: st.rows.length
+    });
+    for (const x of st.rows) {
+      const c = x.r.c, g = x.f.g, a = x.s.att || {}, t = x.s.act || {};
+      courses.push({
+        Student: st.name, OrgDefinedId: st.orgId, Email: st.email,
+        Term: c.termName, Department: c.deptName, Course: c.name, Code: c.code, OrgUnitId: c.id, InFilter: x.inScope ? 'Yes' : 'No',
+        Instructor: x.r.faculty.join('; '),
+        CurrentGrade: g.pct != null ? g.pct : '', PercentGraded: g.share != null ? Math.round(g.share * 100) : '', GradeStatus: { fail:'Failing', risk:'At risk', ok:'OK', early:'Too early', book:'Gradebook only', none:'No grades', err:'Error' }[g.level] || '',
+        MissingCount: x.s.missing.length, MissingItems: x.s.missing.map(it => (it.tool === 'grade' ? 'Grade item' : TOOL_NAME[it.tool]) + ': ' + it.name + (it.zero ? ' (0)' : '')).join('; '),
+        AttendancePct: a.pct != null ? Math.round(a.pct * 10) / 10 : '', SessionsMarked: a.sessions != null ? a.sessions : '', Absences: a.absences != null ? a.absences : '', ConcernBelow: a.concern != null ? a.concern : '',
+        LastAccessed: t.last ? fmtDT(t.last) : t.never ? 'Never' : '', DaysSinceAccess: t.days != null ? t.days : '',
+        Flags: x.f.parts.map(p => p[0]).join('; '),
+        Link: ORIGIN + '/d2l/home/' + c.id
+      });
+    }
+  }
+  return { students, courses };
+}
+function exportCSV() {
+  const { courses } = exportRows();
+  if (!courses.length) return;
+  const cols = Object.keys(courses[0]);
+  const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [cols.map(q).join(',')].concat(courses.map(r => cols.map(c => q(r[c])).join(',')));
+  download(new Blob(['﻿' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }), 'brightspace_at_risk_' + stamp() + '.csv');
+}
+function exportXLSX() {
+  const { students, courses } = exportRows();
+  if (!students.length) return;
+  const sheets = [];
+  const add = (name, rows) => { if (!rows.length) return; const header = Object.keys(rows[0]); sheets.push({ name, header, rows: rows.map(r => header.map(h => r[h])) }); };
+  add('Students', students);
+  add('Courses', courses);
+  const files = [
+    { name:'[Content_Types].xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      sheets.map((s, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>' },
+    { name:'_rels/.rels', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+    { name:'xl/workbook.xml', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+      sheets.map((s, i) => '<sheet name="' + xesc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>' },
+    { name:'xl/_rels/workbook.xml.rels', data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      sheets.map((s, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '</Relationships>' }
+  ];
+  sheets.forEach((s, i) => files.push({ name:'xl/worksheets/sheet' + (i + 1) + '.xml', data: sheetXml(s.header, s.rows) }));
+  download(new Blob([zipStore(files)], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'brightspace_at_risk_' + stamp() + '.xlsx');
+}
+
+/* ------------------------------- DEMO MODE ------------------------------- */
+const DEMO = (() => {
+  const NOW = Date.now();
+  const day0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return +d; };
+  const at = (t, h) => { const d = new Date(t); d.setHours(h, 0, 0, 0); return +d; };
+  const terms = [
+    { id:'14210', name:'Fall 2026-FULL Semester',   start: day0(NOW - 100 * DAY), end: day0(NOW + 10 * DAY) },
+    { id:'14180', name:'Summer 2026-FULL Semester', start: day0(NOW - 210 * DAY), end: day0(NOW - 115 * DAY) },
+    { id:'14250', name:'Spring 2027-FULL Semester', start: day0(NOW + 30 * DAY),  end: day0(NOW + 140 * DAY) },
+    { id:'6620',  name:'Training Semester',     start: day0(NOW - 400 * DAY), end: day0(NOW + 400 * DAY), special:true },
+    { id:'6610',  name:'Master Courses',            start: day0(NOW - 400 * DAY), end: day0(NOW + 400 * DAY), special:true }
+  ];
+  const depts = [
+    { id:'9101', name:'Computer Technology', courses:[['CPT','101','Intro to Computers'], ['CPT','170','Microcomputer Applications'], ['IST','220','Data Communications']] },
+    { id:'9102', name:'English',             courses:[['ENG','101','English Composition I'], ['ENG','010','Writing Foundations'], ['ENG','102','English Composition II']] },
+    { id:'9103', name:'Mathematics',         courses:[['MAT','110','College Algebra'], ['MAT','120','Probability and Statistics'], ['MAT','111','Precalculus']] },
+    { id:'9104', name:'Nursing',             courses:[['NUR','101','Fundamentals of Nursing'], ['NUR','120','Pharmacology']] }
+  ];
+  const FIRST = ['Jamari','Lydia','Jackson','Shaquita','Elideth','Aiden','Elana','Roger','Corey','Kinsey','Ephraim','Tajara','Kennedy','Maya','Noah','Ava','Liam','Zoe','Mason','Chloe','Ethan','Isla','Caleb','Nora','Owen','Ruby','Levi','Hazel','Miles','Ivy'];
+  const LAST  = ['Anderson','Barker','Beckham','Brooks','Clements','Steele','Largent','Robinson','McDowell','Gause','Timmons','Keith','Randle','Rivera','Coleman','Price','Hughes','Ward','Foster','Bailey','Pope','Moss'];
+  const FAC   = [['Marcus','Reyes'],['Adaeze','Okafor'],['Thanh','Nguyen'],['Danielle','Brooks'],['Sofia','Alvarez'],['Jae','Kim'],['Ravi','Patel'],['Erin','Sullivan']];
+
+  const hash = (...a) => { let h = 2166136261; for (const x of a.join('|')) { h ^= x.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const R = (...a) => { let s = hash(...a) || 1; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; };
+
+  // 96 students; persona by index: 0 failing · 1 missing work · 2 absent · 3 inactive · 4 everything · 5-8 doing fine
+  const students = [];
+  for (let i = 0; i < 96; i++) {
+    const f = FIRST[(i * 7) % FIRST.length], l = LAST[(i * 5 + Math.floor(i / 22)) % LAST.length];
+    students.push({ id:String(510000 + i), first:f, last:l, name:f + ' ' + l, user:(f[0] + l + i).toLowerCase(), orgId:String(90012000 + i * 37), persona: i % 9 });
+  }
+  const courses = [];
+  let oid = 1275700;
+  terms.forEach(t => depts.filter((d, i) => !t.special || i === 0).forEach(d => d.courses.forEach(([subj, num, title], k) => {
+    const sect = ['D01','H01','W01'][k % 3];
+    const id = String(oid++);
+    courses.push({ Identifier:id, Name:title + ' (' + subj + '-' + num + '-' + sect + ')', Code:subj + '-' + num + '-' + sect + '-' + t.id,
+      IsActive:true, StartDate:new Date(t.start).toISOString(), EndDate:new Date(t.end).toISOString(),
+      Semester:{ Identifier:t.id, Name:t.name }, Department:{ Identifier:d.id, Name:d.name }, term:t, dept:d, fac:FAC[(Number(id) * 3) % FAC.length], facId:String(60000 + (Number(id) * 3) % FAC.length) });
+  })));
+  const byId = new Map(courses.map(c => [c.Identifier, c]));
+  // rosters: each course gets 14-22 students
+  const roster = new Map();
+  courses.forEach(c => {
+    const r = R('roster', c.Identifier), n = 14 + Math.floor(r() * 9), set = new Set();
+    while (set.size < n) set.add(students[Math.floor(r() * students.length)].id);
+    roster.set(c.Identifier, [...set]);
+  });
+  const userCourses = new Map(students.map(s => [s.id, courses.filter(c => roster.get(c.Identifier).includes(s.id)).map(c => c.Identifier)]));
+  // the signed-in admin isn't enrolled in two current courses — phase 2 finds them through the students
+  const notMine = new Set([courses[4].Identifier, courses[7].Identifier]);
+  const stu = id => students.find(s => s.id === id);
+
+  const models = new Map();
+  function model(ou) {
+    if (models.has(ou)) return models.get(ou);
+    const c = byId.get(String(ou)); if (!c) return null;
+    const T0 = c.term.start, weighted = Number(ou) % 2 === 1;
+    const items = [];   // activities with grade items
+    let gid = 3186000 + (Number(ou) % 1000) * 40;
+    const add = (tool, name, offset, extra) => { const due = at(T0 + offset * DAY, 23); items.push(Object.assign({ tool, name, due, start:T0, gid:++gid, id:String(gid + 500000) }, extra || {})); };
+    ['Project 1','Project 2','Project 3','Project 4'].forEach((n, i) => add('dropbox', n, 14 + i * 21, { cat:1 }));
+    ['Quiz 1','Quiz 2','Quiz 3'].forEach((n, i) => add('quiz', n, 10 + i * 30, { cat:2 }));
+    ['Discussion: Introductions','Discussion: Case Study'].forEach((n, i) => add('discussion', n, 6 + i * 50, { cat:3 }));
+    add('none', 'In-Class Lab', 45, { cat:1 });
+    add('none', 'Practice Set (0% category)', 40, { cat:4, nocount:'cat0' });
+    add('none', 'Syllabus Acknowledgement (excluded)', 8, { cat:1, nocount:'excluded' });
+    add('dropbox', 'Optional Draft Folder (no grade item)', 25, { cat:1, nogi:true, nocount:'nogi' });
+    add('none', 'Extra Credit Survey (weight 0)', 35, { cat:0, nocount:'w0' });
+    add('lti', 'Pearson MyLab Homework', 50, { cat:1, assoc:{ ToolId:30000, ToolItemId:777001 } });
+    add('discussion', 'Discussion: Reflection (no due date)', 30, { cat:3, noDue:true });
+    const sessions = [];
+    for (let t = T0 + 2 * DAY; t < Math.min(NOW, c.term.end); t += 7 * DAY) sessions.push(t);
+    const reg = Number(ou) % 5 === 0 ? null : { id:String(4400 + Number(ou) % 1000), concern: Number(ou) % 2 ? 80 : null, sessions };
+    const people = new Map();
+    for (const sid of roster.get(c.Identifier)) {
+      const s = stu(sid), r = R('p', ou, sid), p = s.persona;
+      const hard = p === 0 || p === 4 ? r() < 0.75 : false;
+      const ability = hard ? 0.42 + r() * 0.2 : 0.72 + r() * 0.26;
+      const subP = p === 1 || p === 4 ? 0.5 : 0.96;
+      const late = p === 3 || (p === 4 && r() < 0.5);
+      const last = late ? (r() < 0.35 ? null : NOW - (9 + r() * 12) * DAY) : NOW - r() * 3.5 * DAY;
+      const absent = p === 2 || p === 4;
+      const marks = sessions.map((t, k) => { if (k >= sessions.length - 1 && Number(ou) % 3 === 0) return '-'; const x = r(); return absent ? (x < 0.58 ? 'P' : x < 0.7 ? 'T' : 'A') : (x < 0.9 ? 'P' : x < 0.96 ? 'T' : x < 0.985 ? 'A' : 'EX'); });
+      const vals = new Map(), done = new Map();
+      items.forEach(it => {
+        if (it.due > NOW) return;
+        const sub = r() < subP;
+        if (sub) { done.set(it.id, it.due - r() * 4 * DAY); vals.set(it.gid, { pts: r() < 0.05 ? 0 : Math.max(0, Math.min(100, Math.round(ability * 100 + (r() - 0.5) * 18))) }); }
+        else if (r() < 0.06) vals.set(it.gid, { exempt:true });
+        else if (r() < 0.5) vals.set(it.gid, { pts:0 });
+      });
+      people.set(sid, { s, last, marks, vals, done, incomplete: Number(sid) % 23 === 0 });
+    }
+    const m = { c, items, weighted, reg, people };
+    models.set(String(ou), m);
+    return m;
+  }
+  const email = s => (s.first + '.' + s.last + s.id.slice(-2)).toLowerCase() + '@stu.example.edu';
+  return { courses, byId, students, roster, userCourses, notMine, model, stu, email };
+})();
+
+const iso = t => t == null ? null : new Date(t).toISOString();
+const MONABBR = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDemo = t => { const d = new Date(t); let h = d.getHours(), ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return MONABBR[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + ' ' + h + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + ap; };
+
+async function demoJSON(path) {
+  await sleep(6 + Math.random() * 14);
+  net.calls++;
+  const p = path.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
+  if (/\/d2l\/api\/versions\/$/.test(p)) return [{ ProductCode:'lp', LatestVersion:'1.52' }, { ProductCode:'le', LatestVersion:'1.86' }];
+  if (/users\/whoami/.test(p)) return { Identifier:'9999', FirstName:'Demo', LastName:'Admin' };
+  if (/myenrollments/.test(p)) return { PagingInfo:{ HasMoreItems:false }, Items: DEMO.courses.filter(c => !DEMO.notMine.has(c.Identifier)).map(c => ({ OrgUnit:{ Id:c.Identifier, Name:c.Name, Code:c.Code, Type:{ Id:3 } } })) };
+  let m;
+  if ((m = p.match(/\/lp\/[^/]+\/courses\/(\d+)$/))) { const c = DEMO.byId.get(m[1]); return c ? { Identifier:c.Identifier, Name:c.Name, Code:c.Code, IsActive:c.IsActive, StartDate:c.StartDate, EndDate:c.EndDate, Semester:c.Semester, Department:c.Department } : null; }
+  if ((m = p.match(/\/lp\/[^/]+\/users\/(\d+)$/))) { const s = DEMO.stu(m[1]); return s ? { UserId:Number(s.id), FirstName:s.first, LastName:s.last, UserName:s.user, OrgDefinedId:s.orgId, ExternalEmail:DEMO.email(s) } : null; }
+  if ((m = p.match(/enrollments\/users\/(\d+)\/orgUnits\/$/))) return { PagingInfo:{ HasMoreItems:false }, Items:(DEMO.userCourses.get(m[1]) || []).map(id => { const c = DEMO.byId.get(id); return { OrgUnit:{ Id:Number(id), Name:c.Name, Code:c.Code, Type:{ Id:3 } }, Role:{ Id:110, Name:'Student' } }; }) };
+  if ((m = p.match(/enrollments\/orgUnits\/(\d+)\/users\/$/))) {
+    const c = DEMO.byId.get(m[1]); if (!c) return { Items:[] };
+    const M = DEMO.model(m[1]);
+    const items = [...M.people.values()].map(x => ({ User:{ Identifier:x.s.id, DisplayName:x.s.name, OrgDefinedId:x.s.orgId, EmailAddress: Number(x.s.id) % 2 ? DEMO.email(x.s) : null }, Role:{ Id:110, Name: x.incomplete ? 'Learner' : 'Student' } }));
+    items.unshift({ User:{ Identifier:c.facId, DisplayName:c.fac.join(' ') }, Role:{ Id:109, Name:'Faculty' } });
+    items.push({ User:{ Identifier:'9999', DisplayName:'Demo Admin' }, Role:{ Id:101, Name:'Administrator' } });
+    return { PagingInfo:{ HasMoreItems:false }, Items:items };
+  }
+  const ouM = p.match(/\/le\/[^/]+\/(\d+)\/(.*)$/);
+  if (!ouM) return null;
+  const M = DEMO.model(ouM[1]); if (!M) return null;
+  const rest = ouM[2], ou = ouM[1];
+  if (rest === 'classlist/') {
+    const htmlOnly = M.c.dept.id === '9102';   // English: no LastAccessed in the API -> the page is read instead
+    return [...M.people.values()].map(x => { const o = { Identifier:x.s.id, FirstName:x.s.first, LastName:x.s.last, DisplayName:x.s.name, Username:x.s.user, OrgDefinedId:x.s.orgId };   /* live Brightspace often leaves Email off the classlist */ if (!htmlOnly) o.LastAccessed = iso(x.last); return o; });
+  }
+  if (rest === 'grades/') {
+    const g = M.items.filter(it => !it.nogi).map(it => ({ Id:it.gid, Name:it.name, GradeType:'Numeric', MaxPoints:100, CategoryId: it.cat && (M.weighted || it.cat === 4) ? 7700 + it.cat : 0, Weight: M.weighted ? 0 : null, ExcludeFromFinalGradeCalculation: it.nocount === 'excluded', IsBonus:false,
+      AssociatedTool: it.assoc || (it.noDue ? { ToolId:2, ToolItemId:Number(it.id) } : null) }));
+    g.push({ Id:9, Name:'Final Calculated Grade', GradeType:'FinalCalculated', MaxPoints:100 });
+    return g;
+  }
+  if (rest === 'grades/categories/') return M.weighted ? [{ Id:7701, Name:'Projects', Weight:50 }, { Id:7702, Name:'Quizzes', Weight:30 }, { Id:7703, Name:'Discussions', Weight:20 }, { Id:7704, Name:'Practice', Weight:0 }]
+                                                       : [{ Id:7704, Name:'Practice', Weight:null, ExcludeFromFinalGrade:true }];
+  if (rest === 'grades/setup/') return { GradingSystem: M.weighted ? 'Weighted' : 'Points' };
+  if ((m = rest.match(/^grades\/values\/(\d+)\/$/))) {
+    const x = M.people.get(m[1]); if (!x) return { Objects:[] };
+    return { Objects: [...x.vals.entries()].map(([gid, v]) => ({ GradeObjectIdentifier:String(gid), PointsNumerator: v.exempt ? null : v.pts, PointsDenominator:100, IsExempt: !!v.exempt })), Next:null };
+  }
+  if (rest === 'dropbox/folders/') return M.items.filter(it => it.tool === 'dropbox').map(it => ({ Id:Number(it.id), Name:it.name, IsHidden:false, FolderType:0, DueDate:iso(it.due), Availability:{ StartDate:iso(it.start), EndDate:null }, GradeItemId: it.nogi ? null : it.gid }));
+  if ((m = rest.match(/^dropbox\/folders\/(\d+)\/submissions\/$/))) return [...M.people.values()].map(x => { const d = x.done.get(m[1]); const it = M.items.find(i => i.id === m[1]), v = it && x.vals.get(it.gid); return { Entity:{ EntityId:Number(x.s.id), EntityType:'User', DisplayName:x.s.name }, Status: v && v.pts != null ? 3 : d ? 1 : 0, Submissions: d ? [{ Id:1, SubmissionDate:iso(d) }] : [] }; });   // instructors publish 0s to non-submitters
+  if (rest === 'quizzes/') return { Objects: M.items.filter(it => it.tool === 'quiz').map(it => ({ QuizId:Number(it.id), Name:it.name, IsActive:true, StartDate:iso(it.start), EndDate:null, DueDate:iso(it.due), GradeItemId:it.gid })), Next:null };
+  if ((m = rest.match(/^quizzes\/(\d+)\/attempts\/$/))) return { Objects: [...M.people.values()].filter(x => x.done.has(m[1])).map((x, i) => ({ AttemptId:i + 1, UserId:Number(x.s.id), IsGraded:true, Completed:iso(x.done.get(m[1])) })), Next:null };
+  if (rest === 'discussions/forums/') return [{ ForumId:77000 + Number(ou) % 1000, Name:'Class Discussions', IsHidden:false }];
+  if ((m = rest.match(/^discussions\/forums\/(\d+)\/topics\/$/))) return M.items.filter(it => it.tool === 'discussion').map(it => ({ TopicId:Number(it.id), ForumId:Number(m[1]), Name:it.name, IsHidden:false, StartDate:iso(it.start), ScoreOutOf:100, GradeItemId: it.noDue ? null : it.gid, DueDate: it.noDue ? null : iso(it.due) }))
+      .concat([{ TopicId:999000 + Number(ou) % 1000, ForumId:Number(m[1]), Name:'Ask a question', IsHidden:false, ScoreOutOf:0, DueDate:null }]);
+  if ((m = rest.match(/^discussions\/forums\/(\d+)\/topics\/(\d+)\/posts\/$/))) return [...M.people.values()].filter(x => x.done.has(m[2])).map((x, i) => ({ PostId:i + 1, ThreadId:i + 1, ParentPostId:null, PostingUserId:Number(x.s.id), PostingUserDisplayName:x.s.name, DatePosted:iso(x.done.get(m[2])), IsDeleted:false }));
+  return null;
+}
+
+async function demoHTML(path) {
+  await sleep(10 + Math.random() * 20);
+  net.calls++;
+  const q = k => { const m = path.match(new RegExp('[?&]' + k + '=(\\d+)')); return m ? m[1] : null; };
+  const M = DEMO.model(q('ou'));
+  const page = body => '<!doctype html><html><body>' + body + '</body></html>';
+  if (!M) return page('');
+  if (/registers_list/.test(path)) {
+    if (!M.reg) return page('<div class="d2l-empty">There are currently no registers available. Click New Register to create a register.</div>');
+    return page('<table class="d2l-table"><tr><th></th><th>Register Name</th><th>Cause for Concern (%)</th><th># of Sessions</th></tr>' +
+      '<tr><td><input type="checkbox"></td><td><a href="/d2l/lms/attendance/attendance/data_list.d2l?registerId=' + M.reg.id + '&ou=' + q('ou') + '">Class Attendance</a></td><td>' + (M.reg.concern == null ? '-' : M.reg.concern) + '</td><td>' + M.reg.sessions.length + '</td></tr></table>');
+  }
+  if (/data_list/.test(path)) {
+    const head = '<tr><th>Learner</th>' + M.reg.sessions.map(t => '<th>' + fmtDemo(t).replace(/ \d+:\d+ [AP]M$/, '') + '</th>').join('') + '</tr>';
+    const rows = [...M.people.values()].sort((a, b) => a.s.last.localeCompare(b.s.last)).map(x =>
+      '<tr><td><a href="/d2l/lms/attendance/attendance/user_data.d2l?ou=' + q('ou') + '&userId=' + x.s.id + '">' + x.s.last + ', ' + x.s.first + '</a></td>' + x.marks.map(mk => '<td>' + mk + '</td>').join('') + '</tr>').join('');
+    return page('<table><tr><td>Search For</td></tr></table><table class="d2l-grid">' + head + rows + '</table>');
+  }
+  if (/classlist\.d2l/.test(path)) {
+    return page('<table><thead><tr><th></th><th>Name</th><th>Role</th><th>Last Accessed</th></tr></thead><tbody>' +
+      [...M.people.values()].map(x => '<tr><td></td><td><a>' + x.s.last + ', ' + x.s.first + '</a></td><td>' + (x.incomplete ? 'Learner' : 'Student') + '</td><td>' + (x.last ? fmtDemo(x.last) : '') + '</td></tr>').join('') + '</tbody></table>');
+  }
+  return page('');
+}
+
+async function loadTerms(force) {
+  if (state.running) return;
+  state.scope = []; state.students = [];
+  $('resCard').hidden = true; $('refetchBtn').hidden = true; $('retryBtn').hidden = true;
+  $('runBtn').disabled = true;
+  ['term', 'dept', 'course', 'fac'].forEach(k => { P[k].picked.clear(); P[k].btn.disabled = true; P[k].picksEl.innerHTML = ''; });
+  P.term.label.textContent = 'Finding your terms…';
+  $('mineCount').textContent = 'Reading your courses…';
+  if (force) state.mine = null;
+
+  let mine = null;
+  try { mine = await loadMine(force); }
+  catch (e) { state.running = false; $('progCard').hidden = true; $('cancelBtn').hidden = true; setBanner('bad', 'Couldn\'t read your course list', esc(e.message || String(e))); }
+
+  $('retryBtn').hidden = false;
+  if (!mine) {
+    P.term.label.textContent = 'No terms available';
+    $('mineCount').textContent = '';
+    if (state.cancelled) setBanner('info', 'Stopped', 'The course list didn\'t finish. Press Reload my course list to try again.');
+    return;
+  }
+  if (!mine.length) {
+    P.term.label.textContent = 'No terms available';
+    $('mineCount').textContent = '';
+    setBanner('warn', 'No courses in session', 'None of the active course sections you\'re attached to are in session today, so there\'s nothing to scan.');
+    return;
+  }
+  if (state.unread) setBanner('warn', state.unread + ' of your courses couldn\'t be read', 'Brightspace wouldn\'t return details for them, so they\'re missing from the lists below.');
+
+  const terms = termOptions().length;
+  $('mineCount').textContent = mine.length + ' course' + (mine.length === 1 ? '' : 's') + ' in session · ' + terms + ' term' + (terms === 1 ? '' : 's') +
+    (state.notCurrent ? ' · ' + state.notCurrent + ' not in session' : '') + (state.excluded ? ' · ' + state.excluded + ' Training / Master skipped' : '') + (state.inactive ? ' · ' + state.inactive + ' inactive' : '');
+  $('footRight').textContent = (state.demo ? 'demo mode' : 'session auth') + ' · ' + mine.length + ' courses · ' + terms + ' terms';
+  if (terms === 1) { P.term.picked.add(termOptions()[0].id); }
+  cascade();
+}
+
+/* --------------------------------- BOOT --------------------------------- */
+async function boot() {
+  makePicker('term',   { btn:'termBtn',   label:'termBtnLabel',   picks:'termPicks',   search:'Search terms…',       empty:'No terms match.',       options: () => state.mine ? termOptions() : [] });
+  makePicker('dept',   { btn:'deptBtn',   label:'deptBtnLabel',   picks:'deptPicks',   search:'Search departments…', empty:'No departments match.', options: deptOptions });
+  makePicker('course', { btn:'courseBtn', label:'courseBtnLabel', picks:'coursePicks', search:'Search courses…',     empty:'No courses match.',     options: courseOptions,
+    status: () => state.rosterJob && P.fac.picked.size ? 'Matching courses to faculty… ' + state.rosterJob.done + ' / ' + state.rosterJob.total : '' });
+  makePicker('fac',    { btn:'facBtn',    label:'facBtnLabel',    picks:'facPicks',    search:'Search faculty…',     empty:'No faculty found in these courses.', options: facultyOptions,
+    status: () => state.rosterJob ? 'Reading faculty from the classlists… ' + state.rosterJob.done + ' / ' + state.rosterJob.total + ' courses' : '' });
+
+  $('runBtn').onclick     = () => runScan(false);
+  $('refetchBtn').onclick = () => runScan(true);
+  $('cancelBtn').onclick  = () => { state.cancelled = true; setScan('Stopping…'); };
+  $('retryBtn').onclick   = () => loadTerms(true);
+  $('expandBtn').onclick  = () => { visibleStudents().forEach(s => state.open.add(s.id)); renderList(); };
+  $('collapseBtn').onclick = () => { state.open.clear(); renderList(); };
+  $('csvBtn').onclick     = exportCSV;
+  $('xlsxBtn').onclick    = exportXLSX;
+  $('search').oninput     = e => { state.search = e.target.value; renderList(); };
+  $('speed').onchange     = e => { net.n = Number(e.target.value) || CONFIG.concurrency; pumpSlots(); };
+  $('otherCourses').onchange = () => { if (state.scope.length && !state.running) renderResults(); };
+
+  const toggle = el => {
+    const node = el.closest('.stu'); if (!node) return;
+    const id = node.dataset.id;
+    if (state.open.has(id)) state.open.delete(id); else state.open.add(id);
+    paintStudent(id);
+    const h = document.querySelector('.stu[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"] .crow'); if (h) h.focus({ preventScroll:true });
+  };
+  $('students').addEventListener('click', e => {
+    if (e.target.closest('a') || e.target.closest('.score')) return;   // links (email, course, tools) do their own thing
+    const el = e.target.closest('[data-act]'); if (el) toggle(el);
+  });
+  $('students').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest('[data-act]');
+    if (el && e.target === el) { e.preventDefault(); toggle(el); }
+  });
+
+  document.addEventListener('click', e => { if (openP && !openP.menu.contains(e.target) && !openP.btn.contains(e.target)) openPicker(openP, false); });
+  document.addEventListener('keydown', e => {
+    if (!openP) return;
+    const p = openP, opts = [...p.list.querySelectorAll('.opt')];
+    if (e.key === 'Escape') { openPicker(p, false); p.btn.focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); p.cursor = Math.min(p.cursor + 1, opts.length - 1); paintCursor(p); if (opts[p.cursor]) opts[p.cursor].scrollIntoView({ block:'nearest' }); }
+    else if (e.key === 'ArrowUp')   { e.preventDefault(); p.cursor = Math.max(p.cursor - 1, 0); paintCursor(p); if (opts[p.cursor]) opts[p.cursor].scrollIntoView({ block:'nearest' }); }
+    else if ((e.key === 'Enter' || (e.key === ' ' && document.activeElement !== p.input)) && p.cursor >= 0 && opts[p.cursor]) { e.preventDefault(); togglePick(p, opts[p.cursor].dataset.id); }
+  });
+  window.addEventListener('resize', () => { if (openP) placeMenu(openP); });
+  window.addEventListener('scroll', () => { if (openP) placeMenu(openP); }, true);
+
+  $('footLeft').textContent = location.host;
+
+  if (CONFIG.demoMode === 'on') state.demo = true;
+  else if (CONFIG.demoMode === 'auto') {
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 15000) : null;
+    try {
+      const opts = { credentials:'same-origin', headers:{ Accept:'application/json' } };
+      if (ctrl) opts.signal = ctrl.signal;
+      const r = await fetch(ORIGIN + '/d2l/api/versions/', opts);
+      state.demo = !r.ok;
+    } catch (e) { state.demo = (e && e.name === 'AbortError') ? false : true; }
+    finally { if (timer) clearTimeout(timer); }
+  }
+  if (state.demo) {
+    setBanner('info', 'Demo mode', 'This page isn\'t talking to a Brightspace session, so it\'s running on sample data. Upload it to Manage Files and open it from inside Brightspace to scan real students.');
+    $('whoami').innerHTML = 'Signed in as <b>Demo Admin</b>';
+  }
+
+  await resolveVersions();
+  paintVersions();
+  try {
+    const me = await getJSON('/d2l/api/lp/' + LP() + '/users/whoami');
+    if (me) {
+      const name = [me.FirstName, me.LastName].filter(Boolean).join(' ') || me.UniqueName || ('user ' + me.Identifier);
+      state.selfId = me.Identifier != null ? String(me.Identifier) : '';
+      state.selfName = name;
+      $('whoami').innerHTML = 'Signed in as <b>' + esc(name) + '</b>';
+    }
+  } catch (e) { dbg('whoami failed', e.message); }
+
+  await loadTerms(false);
+}
+boot();
+</script>
+</body>
+</html>

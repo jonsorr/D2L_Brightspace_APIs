@@ -18,7 +18,8 @@ Every tool is a **single, self-contained HTML file**. It runs inside your Bright
 | [Course Template Audit](#course-template-audit) | `course-template-audit.html` |
 | [Attendance Check](#attendance-check) | `course-attendance-check.html` |
 | [Last Date Instructor Accessed](#last-date-instructor-accessed) | `course-instructor-access.html` |
-| 🆕 [Instructor Tool Usage](#instructor-tool-usage) | `course-tool-usage.html` |
+| [Instructor Tool Usage](#instructor-tool-usage) | `course-tool-usage.html` |
+| 🆕 [Students At-Risk Radar](#students-at-risk-radar) | `course-at-risk-radar.html` |
 | [Copy Course Batch](#copy-course-batch) | `course-copy-batch.html` |
 | [Enrollment Batch CSV Builder](#enrollment-batch-csv-builder) | `course-enrollment-batch.html` |
 | [Post News Batch](#post-news-batch) | `course-news-batch.html` |
@@ -47,11 +48,13 @@ Each file has a `CONFIG` block near the top of its script. Most defaults work an
 | Setting | Found in | What to set |
 |---------|----------|-------------|
 | `requiredModules` / `forbiddenModules` | Template Audit, Dashboard | The top-level module names your course template requires or no longer allows |
-| `instructorRoles` | Instructor Access, Tool Usage, Dashboard | The classlist role name(s) your instructors use (default: `Instructor`, `Faculty`) |
-| `studentRoles` / `usageStudentRoles` | Tool Usage, Dashboard | The classlist role name(s) your students use (default: `Student`, `Learner`) |
+| `instructorRoles` | Instructor Access, Tool Usage, At-Risk Radar, Dashboard | The classlist role name(s) your instructors use (default: `Instructor`, `Faculty`) |
+| `studentRoles` / `usageStudentRoles` | Tool Usage, At-Risk Radar, Dashboard | The classlist role name(s) your students use (default: `Student`, `Learner`) |
+| `excludeTerms` | At-Risk Radar, Dashboard | Words in the names of terms that never count against a student, such as sandbox or master-course terms (default: `Training`, `Master`) |
+| `attendance.marks` | At-Risk Radar, Dashboard | The status symbols in your attendance schemes and what each is worth (default: `P` 100, `T` 50, `A` 0, `EX` 100) |
 | `roles` / `enrollRoles` | Enrollment Batch, Dashboard | Your Brightspace role names, spelled exactly as they appear in Brightspace |
 | `mailTo` / `enrollMailTo` | Enrollment Batch, Dashboard | Optional: who the Email button addresses |
-| `passFailCourses` / `gradebookOnlyPrefixes` | Department Grades, Dashboard | Optional: course codes graded Successful/Unsuccessful, or that should show only a Gradebook link |
+| `passFailCourses` / `gradebookOnlyPrefixes` / `suCodes` | Department Grades, At-Risk Radar, Dashboard | Optional: course codes graded Successful/Unsuccessful, or that should show only a Gradebook link |
 
 ---
 
@@ -62,12 +65,12 @@ Each file has a `CONFIG` block near the top of its script. Most defaults work an
 ![Department Tools Dashboard](screenshots/department-dashboard.png)
 
 ### What it does
-Puts **all 9 department tools on one page**. It scans your courses and terms **once** at the top, and every report below shares that scan, instead of each report scanning the same courses again.
+Puts **all 10 department tools on one page**. It scans your courses and terms **once** at the top, and every report below shares that scan, instead of each report scanning the same courses again.
 
 ### Use it for
 - A one-stop page for deans and chairs at the start of every term
 - Running several reports on the same set of courses without waiting for repeat scans
-- Giving department leaders one link instead of nine
+- Giving department leaders one link instead of ten
 
 ### How to use it
 1. Pick your **Terms** at the top. The course list loads once.
@@ -251,6 +254,56 @@ Feedback time is the number of days from the **due date** (or the student's own 
 - **Set your roles:** edit `instructorRoles` and `studentRoles` in the `CONFIG` block to match your classlist role names.
 - **Optional settings:** `turnaround` (the color ranges above), `systemUsers` (names in grade logs that are Brightspace itself, default `D2LSupport`), and `gradeTypes` (which grade item types count).
 - Loading happens in three levels (course list, then a course, then a tool), so a whole department stays fast. **Speed** controls how many requests run at once.
+- Also available inside the **Department Tools Dashboard**.
+
+## Students At-Risk Radar
+
+**File:** `course-at-risk-radar.html`
+
+![Students At-Risk Radar](screenshots/course-at-risk-radar.png)
+
+### What it does
+Finds the **students who need help now**. For every student in the courses you pick, it checks four things in **each current course they're taking**:
+
+1. **Current grade**: below the at-risk or failing cutoff
+2. **Missing work**: past-due Dropbox folders, quizzes, and graded discussions with nothing turned in, plus 0s in the gradebook
+3. **Attendance**: below the register's Cause for Concern percentage
+4. **Last access**: hasn't opened the course in 7 days, or never has
+
+Students are listed **lowest grade first**, so the people who most need someone to reach out are at the top.
+
+### Use it for
+- Early alerts and intervention before a student fails a course
+- Advisors, success coaches, and chairs checking in with struggling students
+- Spotting a student who is failing **several** courses, not just one
+- Building an outreach list with names, Org Defined IDs, and emails
+
+### How to use it
+1. Pick a **Term** and a **Department**. Optionally narrow to specific **Courses** or a **Faculty** member.
+2. Leave **Include each student's other current courses** checked to see every course the student is taking that you have access to. Courses outside your filter are tagged **Other**.
+3. Click **Scan students**.
+4. Click a summary tile (**Below the grade cutoff**, **2+ kinds of flag**, **Missing work**, **Attendance**, **Last access**) to filter the list. Click it again to clear.
+5. **Open a student** to see each course's instructor, grade, missing items, attendance, and last access. Every badge links to the right place in Brightspace (gradebook, Dropbox folder, quiz, register, or classlist).
+6. Click the student's name or email to send them an email, or download **CSV** or **Excel** (Excel has a Students sheet and a Courses sheet).
+
+### How students are flagged
+| Flag | Default rule | Setting |
+|------|--------------|---------|
+| 🔴 Failing | Current grade below **60%** | `grade.failing` |
+| 🟠 At risk | Current grade below **70%** | `grade.atRisk` |
+| 📝 Missing work | **2 or more** past-due items with nothing turned in | `missingMin` |
+| 📅 Attendance | Below the register's Cause for Concern %, or **85%** if none is set, after at least **3** marked sessions | `attendance` |
+| 💤 Last access | **7 days** or more since the student opened the course | `inactiveDays` |
+
+- **The current grade uses the same math as Department Grades:** points or weighted gradebooks, dropped grades, bonus items, and exemptions. A grade only counts once at least **15%** of the course has been graded (`grade.minGradedShare`), so early-term grades don't trigger false alarms.
+- **Missing work only counts items that affect the final grade.** A 0 on something the student actually turned in is treated as a grade, not missing work.
+- By default, only students below the grade cutoff are listed, and their other flags still show (`onlyGradeFlagged`). Set it to `false` to list every flagged student.
+
+### Good to know
+- **Set your roles and terms:** edit `instructorRoles`, `studentRoles`, `excludeTerms`, and `attendance.marks` in the `CONFIG` block. Optional: `suCodes` (Successful/Unsuccessful courses) and `gradebookOnlyPrefixes` (programs that show only a Gradebook link).
+- Only course sections **in session today** are scanned. Courses in excluded terms never count against a student.
+- Seeing a student's other courses requires permission to look up a user's enrollments. If your role doesn't have it, the radar shows only the courses in your filter and tells you so.
+- Attendance and, on some sites, last access are read from Brightspace's own pages, only for students who will be listed, so large scans stay fast.
 - Also available inside the **Department Tools Dashboard**.
 
 ---
