@@ -60,7 +60,7 @@ These aren't experiments or demos. **Every tool listed below is running live in 
 
 | | |
 |---|---|
-| 🧰 **Tools running live in production** | 24 |
+| 🧰 **Tools running live in production** | 25 |
 | ⚡ **Largest bulk run designed for** | 50,000+ course offerings in a single pass |
 | 📚 **Largest course list handled** | 100,000+ courses loaded and paged in the browser |
 | 🔑 **API keys required** | 0 |
@@ -69,7 +69,7 @@ These aren't experiments or demos. **Every tool listed below is running live in 
 
 ## 🧰 Available Tools
 
-> ✅ **All 24 tools are available now.** Click a tool's name for screenshots, setup steps, and settings, or click its file name to view and download the code.
+> ✅ **All 25 tools are available now.** Click a tool's name for screenshots, setup steps, and settings, or click its file name to view and download the code.
 
 ### 🔧 [Admin Tools](Admin_Tools/)
 *Bulk tools for LMS administrators: change thousands of records in minutes instead of days.*
@@ -82,6 +82,7 @@ These aren't experiments or demos. **Every tool listed below is running live in 
 | **[Create Org Units](Admin_Tools/README.md#create-org-units)** | [`d2l_create_org_units.html`](Admin_Tools/d2l_create_org_units.html) | Create Departments, Course Templates, and Course Offerings in bulk |
 | **[Set Active Status](Admin_Tools/README.md#set-active-status)** | [`d2l_set_active_status.html`](Admin_Tools/d2l_set_active_status.html) | Set Courses Active or Inactive in bulk, and clean up unused Divisions, Departments, Templates, and Semesters; built to handle 100,000+ courses |
 | **[Delete Groups](Admin_Tools/README.md#delete-groups)** | [`d2l_delete_groups.html`](Admin_Tools/d2l_delete_groups.html) | Clean up thousands of groups and group categories, deleting a group only after checking that no Content, Quiz, Discussion, or Assignment uses it |
+| 🆕 **[Legacy Quiz Paging Fix](Admin_Tools/README.md#legacy-quiz-paging-fix)** | [`legacy-quiz-paging-fix.html`](Admin_Tools/legacy-quiz-paging-fix.html) | Find every quiz still on "Use legacy paging" across your org and move it to one question per page (or another modern option), with a preview, a one-quiz test, and a CSV of every change |
 
 ### 🏫 [Department Tools](Department_Tools/)
 *Reports and batch tools for deans, department chairs, and program coordinators.*
@@ -95,7 +96,7 @@ These aren't experiments or demos. **Every tool listed below is running live in 
 | **[Attendance Check](Department_Tools/README.md#attendance-check)** | [`course-attendance-check.html`](Department_Tools/course-attendance-check.html) | Report attendance registers, session counts, and whether attendance is being marked |
 | **[Last Date Instructor Accessed](Department_Tools/README.md#last-date-instructor-accessed)** | [`course-instructor-access.html`](Department_Tools/course-instructor-access.html) | Show when each faculty member last opened each course, in color-coded groups you can click to filter |
 | **[Instructor Tool Usage](Department_Tools/README.md#instructor-tool-usage)** | [`course-tool-usage.html`](Department_Tools/course-tool-usage.html) | How each instructor uses Dropbox, Discussions, Quizzes, and Grades, and how long they take to grade or give feedback, color-coded by turnaround time |
-| 🆕 **[Students At-Risk Radar](Department_Tools/README.md#students-at-risk-radar)** | [`course-at-risk-radar.html`](Department_Tools/course-at-risk-radar.html) | Finds students who need help now: current grade, missing work, attendance, and last access across every current course they take, lowest grade first |
+| **[Students At-Risk Radar](Department_Tools/README.md#students-at-risk-radar)** | [`course-at-risk-radar.html`](Department_Tools/course-at-risk-radar.html) | Finds students who need help now: current grade, missing work, attendance, and last access across every current course they take, lowest grade first |
 | **[Copy Course Batch](Department_Tools/README.md#copy-course-batch)** | [`course-copy-batch.html`](Department_Tools/course-copy-batch.html) | Copy one model course into many course offerings in a single run, with an option to target only empty courses |
 | **[Enrollment Batch CSV Builder](Department_Tools/README.md#enrollment-batch-csv-builder)** | [`course-enrollment-batch.html`](Department_Tools/course-enrollment-batch.html) | Build a ready-to-upload ENROLL CSV for Bulk User Management: pick courses, enter people, choose roles |
 | **[Post News Batch](Department_Tools/README.md#post-news-batch)** | [`course-news-batch.html`](Department_Tools/course-news-batch.html) | Write an announcement once and post it into many courses, with a rich-text editor and protection against duplicate posts |
@@ -343,7 +344,7 @@ Buying similar functionality directly from D2L or a vendor can cost **more than 
 |---|---|---|
 | **Up-front cost** | $2,000+ per app | **$0** |
 | **Yearly cost** | $2,000+ per year for some features | **$0** |
-| **Number of tools** | Usually priced one at a time | **24 included** |
+| **Number of tools** | Usually priced one at a time | **25 included** |
 | **Setup** | Contracts, purchase orders, vendor timelines | Upload an HTML file and go |
 | **Code access** | Closed | Open and editable |
 
@@ -360,13 +361,13 @@ Replacing even **one** paid app saves more than a **full year** of the $150/mont
 
 Thank you to everyone who supports this work!
 
-<!-- sponsors -->*Be the first sponsor!*<!-- sponsors -->
+<!-- sponsors --><!-- sponsors -->
 
 ### 🏫 Institutional Partners
 
 Sponsors at the **$100/month** tier and above.
 
-<!-- partners -->*Your institution could be listed here.*<!-- partners -->
+<!-- partners --><!-- partners -->
 
 ---
 

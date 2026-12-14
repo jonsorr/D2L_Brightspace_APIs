@@ -18,6 +18,7 @@ Every tool is a **single, self-contained HTML file**. It runs inside your Bright
 | [Create Org Units](#create-org-units) | `d2l_create_org_units.html` |
 | [Set Active Status](#set-active-status) | `d2l_set_active_status.html` |
 | [Delete Groups](#delete-groups) | `d2l_delete_groups.html` |
+| 🆕 [Legacy Quiz Paging Fix](#legacy-quiz-paging-fix) | `legacy-quiz-paging-fix.html` |
 
 ---
 
@@ -197,6 +198,45 @@ Finds courses that have **groups and group categories**, then deletes them only 
 - Before deleting, it checks **Assignments**, **Discussions**, **Quizzes**, and **Content** for anything tied to each group category. A category that's in use is skipped.
 - **Dry Run** shows what would be deleted without deleting anything.
 - Release conditions aren't available through the API, so a group used only in a release condition can't be detected.
+
+## Legacy Quiz Paging Fix
+
+**File:** `legacy-quiz-paging-fix.html`
+
+![Legacy Quiz Paging Fix](screenshots/legacy-quiz-paging-fix.png)
+
+### What it does
+Finds every quiz still set to **Use legacy paging** across your course offerings and moves it to a modern paging option, such as **one question per page**. In the API, a legacy quiz is one whose `PagingTypeId` reads `null`. Only those quizzes are touched.
+
+### Use it for
+- Clearing out legacy paging before D2L retires it
+- Making every quiz across the organization page the same way
+- Finding which courses still have legacy quizzes, without changing anything
+
+### How to use it
+1. Pick the **target paging**: one question per page (default), all questions together, page breaks per section, 5 per page, or 10 per page.
+2. Paste **Org Unit IDs**, or click **Load every course offering**. You can narrow the load with **Code contains** or **Name contains** (for example a term code).
+3. Leave **Preview only** checked and click **Scan (preview)**. Every legacy quiz is listed, and nothing is changed. Download the CSV for your records.
+4. Click **Test one legacy quiz** to save a single quiz and see every request and reply.
+5. Click **Fix what the preview found** to update only the quizzes the preview listed, without scanning every course again. Anything that fails stays queued for the next run.
+
+### Statuses
+| Status | Meaning |
+|--------|---------|
+| **Legacy** | Found by the preview; would be changed |
+| **Updated** | Saved and confirmed from Brightspace's reply |
+| **Updated — review** | Saved, but a quiz date or attempt setting had to change to pass validation. Check the quiz |
+| **Already fixed** | No longer on legacy paging. Left alone |
+| **Skipped (open)** | Open to students right now (with **Skip quizzes open right now** checked). Run again after it closes |
+| **Check** / **Failed** | Didn't save as expected. The Detail column says why |
+
+### Good to know
+- ⚠️ **This can't be undone.** Once a quiz leaves legacy paging, Brightspace removes the *Use legacy paging* option from that quiz, and any custom page breaks an instructor placed are gone. Always run a preview first and keep the CSV.
+- **Needs LE API 1.82 or later.** The API versions are detected for your session automatically. You can type different ones in.
+- Each quiz is read again right before it's saved, and the whole quiz is sent back unchanged except for its paging. If Brightspace rejects old settings that are no longer valid (a blank password, an impossible date order, or an out-of-range attempt count), the tool corrects only that setting, says so in the Detail column, and marks the row for review if availability or attempts changed.
+- **Send a second update if D2L resets it** re-saves a quiz whose paging comes back wrong after the first save.
+- **Concurrent workers** controls speed (default 10). The tool backs off automatically when Brightspace rate-limits or is busy.
+- Quiz names link to each quiz's edit page. Your org ID for that link is read from your site automatically.
 
 ---
 
